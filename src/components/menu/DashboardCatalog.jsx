@@ -1,10 +1,56 @@
 import { useMemo, useState } from "react";
+import {
+  BarChart3,
+  History,
+  PackageSearch,
+  MoonStar,
+  ShieldCheck,
+  Smartphone,
+} from "lucide-react";
 import { money } from "../../utils/money";
+
+const posFeatures = [
+  {
+    icon: PackageSearch,
+    title: "Inventory & Low-Stock Alerts",
+    description: "Live ingredient counts with automatic low-stock warnings.",
+    badge: "2 Low Stock",
+  },
+  {
+    icon: BarChart3,
+    title: "Sales Reports",
+    description: "Daily revenue breakdown across Cash, Card, and E-Wallet.",
+    badge: "Live Shift",
+  },
+  {
+    icon: History,
+    title: "Order History",
+    description: "Completed dine-in and takeout tickets with payment method.",
+    badge: "Audit Log",
+  },
+  {
+    icon: MoonStar,
+    title: "Light & Dark Mode",
+    description: "Switch between crisp daylight and low-glare night themes.",
+    badge: "Dual Theme",
+  },
+  {
+    icon: Smartphone,
+    title: "Responsive POS",
+    description: "A synced interface tailored for handheld, counter, and desktop screens.",
+    badge: "Responsive",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Sign-In & Log-Out",
+    description: "Employee and Owner access with role-based permissions.",
+    badge: "Role Access",
+  },
+];
 
 export default function DashboardCatalog({ activePage, menu, inventory, cartCount, onAdd, onCheckout }) {
   const [search, setSearch] = useState("");
   const [orderType, setOrderType] = useState("Dine-in");
-  const [table, setTable] = useState("Table 04");
 
   const items = useMemo(() => {
     const source =
@@ -20,7 +66,7 @@ export default function DashboardCatalog({ activePage, menu, inventory, cartCoun
   }, [activePage, menu, search]);
 
   const titles = {
-    FEATURES: ["Featured Menu", "Tap any dish or drink to add to the active ticket."],
+    FEATURES: ["POS Features", "Core capabilities built into RD's Fudhaws POS."],
     FOODS: ["Foods", "Choose a meal for the active ticket."],
     DRINKS: ["Drinks", "Add a chilled drink or beverage."],
     DESERTS: ["Desserts", "Add a sweet finish to the active ticket."],
@@ -60,19 +106,6 @@ export default function DashboardCatalog({ activePage, menu, inventory, cartCoun
             ))}
           </div>
 
-          {orderType === "Dine-in" && (
-            <select
-              value={table}
-              onChange={(event) => setTable(event.target.value)}
-              aria-label="Select table"
-              className="min-h-10 rounded-full border border-[#BFC9BF] bg-white px-3 text-sm dark:border-[#3F4942] dark:bg-[#181D19]"
-            >
-              {["Table 04", "Table 01", "Table 02", "Table 03", "Table 05", "Table 06"].map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          )}
-
           <button
             type="button"
             onClick={onCheckout}
@@ -83,11 +116,34 @@ export default function DashboardCatalog({ activePage, menu, inventory, cartCoun
         </div>
       </header>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((item) => (
+      {activePage === "FEATURES" ? (
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {posFeatures.map(({ icon: Icon, title: featureTitle, description, badge }) => (
+            <article
+              key={featureTitle}
+              className="flex min-h-52 flex-col justify-between rounded-lg border border-[#BFC9BF] bg-white p-5 transition hover:border-[#005230] dark:border-[#3F4942] dark:bg-[#181D19]"
+            >
+              <div>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <span className="grid h-11 w-11 place-items-center rounded-lg bg-[#C8E7D0] text-[#1B3626] dark:bg-[#314D3B] dark:text-[#CBEAD2]">
+                    <Icon aria-hidden="true" size={22} strokeWidth={2} />
+                  </span>
+                  <span className="rounded-full bg-[#E6E9E3] px-2.5 py-1 text-xs font-semibold text-[#496552] dark:bg-[#272B27] dark:text-[#AFCEB7]">
+                    {badge}
+                  </span>
+                </div>
+                <h2 className="text-lg font-semibold">{featureTitle}</h2>
+                <p className="mt-2 text-sm leading-6 text-[#496552] dark:text-[#AFCEB7]">{description}</p>
+              </div>
+            </article>
+          ))}
+        </section>
+      ) : (
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((item) => (
           <article
             key={item.name}
-            className="flex min-h-[340px] flex-col justify-between overflow-hidden rounded-lg border border-[#BFC9BF] bg-white transition hover:border-[#005230] dark:border-[#3F4942] dark:bg-[#181D19]"
+            className="flex min-h-85 flex-col justify-between overflow-hidden rounded-lg border border-[#BFC9BF] bg-white transition hover:border-[#005230] dark:border-[#3F4942] dark:bg-[#181D19]"
           >
             <div>
               <img src={item.image} alt={item.name} className="h-36 w-full object-cover" />
@@ -115,10 +171,11 @@ export default function DashboardCatalog({ activePage, menu, inventory, cartCoun
               </button>
             </footer>
           </article>
-        ))}
-      </section>
+          ))}
+        </section>
+      )}
 
-      {items.length === 0 && (
+      {activePage !== "FEATURES" && items.length === 0 && (
         <div className="rounded-lg border border-[#BFC9BF] px-6 py-16 text-center text-sm text-[#496552] dark:border-[#3F4942] dark:text-[#AFCEB7]">
           No menu items match your search.
         </div>

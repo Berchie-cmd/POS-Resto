@@ -68,6 +68,7 @@ function App() {
   const [editingPendingId, setEditingPendingId] = useState(null);
   const [deletePendingId, setDeletePendingId] = useState(null);
   const [clearHistoryOpen, setClearHistoryOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [appNotice, setAppNotice] = useState(null);
   const cartNoticeTimer = useRef(null);
   const appNoticeTimer = useRef(null);
@@ -211,14 +212,7 @@ function App() {
             cartCount={cartItemCount}
             operatorRole={operatorRole}
             operatorName={operatorName}
-            onLogout={() => {
-              setCart([]);
-              setEditingPendingId(null);
-              setOperatorRole("");
-              setOperatorName("");
-              setActivePage("FEATURES");
-              setIsSignedIn(false);
-            }}
+            onLogout={() => setLogoutConfirmOpen(true)}
           />
 
           {appNotice && (
@@ -438,6 +432,22 @@ function App() {
               });
               setDeletePendingId(null);
               showAppNotice("Pending order deleted", "success");
+            }}
+          />
+          <ConfirmDialog
+            open={logoutConfirmOpen}
+            title="Log out?"
+            message="Your current sign-in session will end. Unsaved cart items will be cleared."
+            confirmLabel="Log out"
+            onCancel={() => setLogoutConfirmOpen(false)}
+            onConfirm={() => {
+              setCart([]);
+              setEditingPendingId(null);
+              setLogoutConfirmOpen(false);
+              setOperatorRole("");
+              setOperatorName("");
+              setActivePage("FEATURES");
+              setIsSignedIn(false);
             }}
           />
           <ConfirmDialog
