@@ -6,10 +6,17 @@ import DashboardCatalog from "./components/menu/DashboardCatalog";
 import ExtractedCheckoutSection from "./components/checkout/CheckoutSection";
 import OrderHistory from "./components/history/OrderHistory";
 import PendingOrders from "./components/pending/PendingOrders";
+import InventoryManagement from "./components/inventory/InventoryManagement";
+import SalesReport from "./components/reports/SalesReport";
 import { menu } from "./data/menuData";
 import { money } from "./utils/money";
 import LoginForm from "./components/auth/LoginForm";
 import { ConfirmDialog } from "./components/ui/DashboardDialog";
+
+const menuItems = Object.values(menu).flat();
+const defaultInventory = Object.fromEntries(
+  menuItems.map((item) => [item.name, 20]),
+);
 
 function App() {
   // Keep the theme state here so the navbar can toggle it.
@@ -33,8 +40,34 @@ function App() {
       return [];
     }
   });
+  const [inventory, setInventory] = useState(() => {
+    try {
+      const savedInventory = JSON.parse(
+        localStorage.getItem("rd-inventory") || "null",
+      );
+      if (!savedInventory || typeof savedInventory !== "object" || Array.isArray(savedInventory)) {
+        return defaultInventory;
+      }
+
+      return Object.fromEntries(
+        Object.entries(defaultInventory).map(([itemName, initialQuantity]) => {
+          const savedQuantity = savedInventory[itemName];
+          return [
+            itemName,
+            Number.isInteger(savedQuantity) && savedQuantity >= 0
+              ? savedQuantity
+              : initialQuantity,
+          ];
+        }),
+      );
+    } catch (error) {
+      console.error("Could not load saved inventory; using starting stock.", error);
+      return defaultInventory;
+    }
+  });
   const [editingPendingId, setEditingPendingId] = useState(null);
   const [deletePendingId, setDeletePendingId] = useState(null);
+  const [clearHistoryOpen, setClearHistoryOpen] = useState(false);
   const [appNotice, setAppNotice] = useState(null);
   const cartNoticeTimer = useRef(null);
   const appNoticeTimer = useRef(null);
@@ -60,6 +93,17 @@ function App() {
   }
 
   function addToCart(item) {
+    const existingItem = cart.find((cartItem) => cartItem.name === item.name);
+    if ((existingItem?.quantity || 0) >= inventory[item.name]) {
+      showAppNotice(
+        inventory[item.name] === 0
+          ? `${item.name} is out of stock`
+          : `Only ${inventory[item.name]} ${item.name} available`,
+        "error",
+      );
+      return;
+    }
+
     setCart((currentCart) => {
       const existingItem = currentCart.find(
         (cartItem) => cartItem.name === item.name,
@@ -83,6 +127,12 @@ function App() {
   }
 
   function changeQuantity(itemName, change) {
+    const item = cart.find((cartItem) => cartItem.name === itemName);
+    if (change > 0 && item && item.quantity >= inventory[itemName]) {
+      showAppNotice(`Only ${inventory[itemName]} ${itemName} available`, "error");
+      return;
+    }
+
     setCart((currentCart) =>
       currentCart
         .map((item) =>
@@ -95,13 +145,23 @@ function App() {
   }
 
   function navigateTo(label) {
-    if (label === "HISTORY" && operatorRole !== "owner") {
+    if ((label === "HISTORY" || label === "REPORTS") && operatorRole !== "owner") {
+      return;
+    }
+    if (label === "INVENTORY" && operatorRole !== "owner") {
       return;
     }
 
     setActivePage(label);
 
-    if (label === "CHECKOUT" || label === "ABOUT" || label === "HISTORY" || label === "PENDING") {
+    if (
+      label === "CHECKOUT" ||
+      label === "ABOUT" ||
+      label === "HISTORY" ||
+      label === "REPORTS" ||
+      label === "PENDING" ||
+      label === "INVENTORY"
+    ) {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
@@ -241,6 +301,32 @@ function App() {
               }
               onClear={() => setCart([])}
               onComplete={(completedOrder) => {
+                const unavailableItem = completedOrder.items.find(
+                  (item) => item.quantity > (inventory[item.name] ?? 0),
+                );
+                if (unavailableItem) {
+                  showAppNotice(
+                    `Not enough ${unavailableItem.name} in stock. Update the order or inventory.`,
+                    "error",
+                  );
+                  return false;
+                }
+
+                const updatedInventory = { ...inventory };
+                completedOrder.items.forEach((item) => {
+                  updatedInventory[item.name] -= item.quantity;
+                });
+                try {
+                  localStorage.setItem(
+                    "rd-inventory",
+                    JSON.stringify(updatedInventory),
+                  );
+                } catch (error) {
+                  console.error("Could not save inventory changes.", error);
+                  showAppNotice("Inventory could not be saved. Payment was not completed.", "error");
+                  return false;
+                }
+                setInventory(updatedInventory);
                 setCart([]);
                 if (editingPendingId) {
                   setPendingOrders((currentOrders) => {
@@ -259,6 +345,7 @@ function App() {
                   );
                   return updatedHistory;
                 });
+                return true;
               }}
               onSavePending={() => {
                 const now = new Date();
@@ -297,13 +384,32 @@ function App() {
               }}
               onDelete={(orderId) => setDeletePendingId(orderId)}
             />
+          ) : activePage === "INVENTORY" && operatorRole === "owner" ? (
+            <InventoryManagement
+              menu={menu}
+              inventory={inventory}
+              onSetStock={(itemName, quantity) => {
+                const updatedInventory = { ...inventory, [itemName]: quantity };
+                try {
+                  localStorage.setItem(
+                    "rd-inventory",
+                    JSON.stringify(updatedInventory),
+                  );
+                } catch (error) {
+                  console.error("Could not save inventory changes.", error);
+                  showAppNotice("Inventory could not be saved.", "error");
+                  return;
+                }
+                setInventory(updatedInventory);
+                showAppNotice(`${itemName} stock updated`);
+              }}
+            />
+          ) : activePage === "REPORTS" && operatorRole === "owner" ? (
+            <SalesReport orders={orderHistory} />
           ) : activePage === "HISTORY" ? (
             <OrderHistory
               orders={orderHistory}
-              onClear={() => {
-                setOrderHistory([]);
-                localStorage.removeItem("rd-order-history");
-              }}
+              onClear={() => setClearHistoryOpen(true)}
             />
           ) : activePage === "ABOUT" ? (
             <About onBack={() => navigateTo("FEATURES")} />
@@ -311,6 +417,7 @@ function App() {
             <DashboardCatalog
               activePage={activePage}
               menu={menu}
+              inventory={inventory}
               cartCount={cartItemCount}
               onAdd={addToCart}
               onCheckout={openCheckout}
@@ -331,6 +438,19 @@ function App() {
               });
               setDeletePendingId(null);
               showAppNotice("Pending order deleted", "success");
+            }}
+          />
+          <ConfirmDialog
+            open={clearHistoryOpen}
+            title="Clear order history?"
+            message="All completed orders will be permanently removed from this browser."
+            confirmLabel="Clear history"
+            onCancel={() => setClearHistoryOpen(false)}
+            onConfirm={() => {
+              setOrderHistory([]);
+              localStorage.removeItem("rd-order-history");
+              setClearHistoryOpen(false);
+              showAppNotice("Order history cleared", "success");
             }}
           />
         </div>

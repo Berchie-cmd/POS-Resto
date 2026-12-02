@@ -7,6 +7,8 @@ const navItems = [
   ["DESERTS", "Desserts", "icecream"],
   ["CHECKOUT", "Checkout", "shopping_bag"],
   ["PENDING", "Pending", "pending_actions"],
+  ["INVENTORY", "Inventory", "inventory"],
+  ["REPORTS", "Sales Report", "reports"],
 ];
 
 export default function DashboardNav({
@@ -82,7 +84,9 @@ export default function DashboardNav({
             ))}
 
             <p className="mb-1 mt-4 px-3 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">Operations</p>
-            {navItems.slice(4).map(([page, label, icon]) => (
+            {navItems.slice(4).filter(([page]) =>
+              (page !== "INVENTORY" && page !== "REPORTS") || operatorRole === "owner"
+            ).map(([page, label, icon]) => (
               <button
                 key={page}
                 type="button"
@@ -90,7 +94,7 @@ export default function DashboardNav({
                 className={`flex min-h-11 items-center justify-between rounded-lg px-3 text-left text-sm font-semibold ${activePage === page ? "bg-[#005230] text-white dark:bg-[#8AD7A7] dark:text-[#003920]" : "text-[#181D19] hover:bg-[#E6E9E3] dark:text-[#E0E3DE] dark:hover:bg-[#272B27]"}`}
               >
                 <span className="flex items-center gap-3">
-                  <span aria-hidden="true" className="w-5 text-center">{icon === "shopping_bag" ? "▢" : "◷"}</span>
+                  <span aria-hidden="true" className="w-5 text-center">{icon === "shopping_bag" ? "▢" : icon === "pending_actions" ? "◷" : icon === "reports" ? "▥" : "▤"}</span>
                   <span>{label}</span>
                 </span>
                 {page === "CHECKOUT" && cartCount > 0 && (

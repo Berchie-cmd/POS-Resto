@@ -25,6 +25,7 @@ export default function CheckoutSection({ cart, operatorRole, onQuantityChange, 
         const completedOrder = {
             orderNumber: `POS-${completedAt.getTime()}`,
             completedAt: completedAt.toLocaleString(),
+            completedAtIso: completedAt.toISOString(),
             items: cart.map((item) => ({ ...item })),
             subtotalCents,
             discountCents,
@@ -33,8 +34,9 @@ export default function CheckoutSection({ cart, operatorRole, onQuantityChange, 
             operatorRole,
         };
 
-        setConfirmation(completedOrder);
-        onComplete(completedOrder);
+        if (onComplete(completedOrder)) {
+            setConfirmation(completedOrder);
+        }
     }
 
     function startNewOrder() {
@@ -162,7 +164,7 @@ export default function CheckoutSection({ cart, operatorRole, onQuantityChange, 
 
                                 <div className="flex flex-col gap-2">
                                     <button type="submit" disabled={cart.length === 0} className="min-h-12 w-full rounded-lg bg-[#005230] px-5 py-3 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#8AD7A7] dark:text-[#003920]">Complete Payment · {{ cash: "Cash", card: "Card", "e-wallet": "E-Wallet" }[paymentMethod]}</button>
-                                    <button type="button" disabled={cart.length === 0} onClick={onSavePending} className="min-h-11 w-full rounded-lg bg-[#C8E7D0] px-5 py-3 text-base font-semibold text-[#1B3626] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#314D3B] dark:text-[#CBEAD2]">Park as Pending</button>
+                                    <button type="button" disabled={cart.length === 0} onClick={onSavePending} className="min-h-11 w-full rounded-lg bg-[#C8E7D0] px-5 py-3 text-base font-semibold text-[#1B3626] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#314D3B] dark:text-[#CBEAD2]">Mark as Pending</button>
                                 </div>
                             </section>
                         </form>

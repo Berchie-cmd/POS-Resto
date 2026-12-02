@@ -1,0 +1,103 @@
+import { useState } from "react";
+
+export default function InventoryManagement({ menu, inventory, onSetStock }) {
+  const [drafts, setDrafts] = useState(() =>
+    Object.fromEntries(
+      Object.values(menu)
+        .flat()
+        .map((item) => [item.name, String(inventory[item.name] ?? 0)]),
+    ),
+  );
+  const items = Object.values(menu).flat();
+  const lowStockCount = items.filter((item) => inventory[item.name] <= 5).length;
+
+  function saveStock(event, itemName) {
+    event.preventDefault();
+    const quantity = Number(drafts[itemName]);
+    if (!Number.isInteger(quantity) || quantity < 0) return;
+    onSetStock(itemName, quantity);
+  }
+
+  return (
+    <main className="min-h-screen p-4 sm:p-6">
+      <header className="mb-6">
+        <h1 className="text-[28px] font-bold leading-8">Inventory</h1>
+        <p className="mt-1 text-sm text-[#496552] dark:text-[#AFCEB7]">
+          Update available portions. Stock is deducted when an order is paid.
+        </p>
+        <p className="mt-3 inline-flex rounded-full bg-[#FFF1C2] px-3 py-1 text-sm font-semibold text-[#644B00] dark:bg-[#4A3900] dark:text-[#FFE08A]">
+          {lowStockCount} {lowStockCount === 1 ? "item" : "items"} low or out of stock
+        </p>
+      </header>
+
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((item) => {
+          const quantity = inventory[item.name] ?? 0;
+          const isOutOfStock = quantity === 0;
+          const isLowStock = quantity > 0 && quantity <= 5;
+
+          return (
+            <article
+              key={item.name}
+              className="overflow-hidden rounded-lg border border-[#BFC9BF] bg-white dark:border-[#3F4942] dark:bg-[#181D19]"
+            >
+              <div className="flex items-center gap-3 p-4">
+                <img
+                  src={item.image}
+                  alt=""
+                  aria-hidden="true"
+                  className="h-14 w-14 rounded-md object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate font-semibold">{item.name}</h2>
+                  <p
+                    className={`mt-1 text-sm font-semibold ${isOutOfStock ? "text-[#BA1A1A] dark:text-[#FFB4AB]" : isLowStock ? "text-[#8A5A00] dark:text-[#FFE08A]" : "text-[#496552] dark:text-[#AFCEB7]"}`}
+                  >
+                    {isOutOfStock
+                      ? "Out of stock"
+                      : isLowStock
+                        ? "Low stock"
+                        : "In stock"}
+                    {" · "}
+                    {quantity} portions
+                  </p>
+                </div>
+              </div>
+              <form
+                onSubmit={(event) => saveStock(event, item.name)}
+                className="flex items-end gap-2 border-t border-[#BFC9BF] p-4 dark:border-[#3F4942]"
+              >
+                <label className="flex-1">
+                  <span className="mb-1 block text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
+                    Set portion count
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    required
+                    value={drafts[item.name] ?? String(quantity)}
+                    onChange={(event) =>
+                      setDrafts((current) => ({
+                        ...current,
+                        [item.name]: event.target.value,
+                      }))
+                    }
+                    aria-label={`Set ${item.name} stock`}
+                    className="min-h-10 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm outline-none focus:border-[#005230] focus:ring-2 focus:ring-[#005230]/20 dark:border-[#3F4942] dark:bg-[#101411]"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="min-h-10 rounded-lg bg-[#005230] px-4 text-sm font-semibold text-white dark:bg-[#8AD7A7] dark:text-[#003920]"
+                >
+                  Update
+                </button>
+              </form>
+            </article>
+          );
+        })}
+      </section>
+    </main>
+  );
+}
