@@ -104,7 +104,7 @@ export default function DashboardNav({
             <div className="min-w-0">
               <p className="truncate font-semibold">RD&apos;s Fudhaws</p>
               <p className="truncate text-xs text-[#496552] dark:text-[#AFCEB7]">
-                {operatorName || "Staff"} • {operatorRole === "owner" ? "Owner" : operatorRole === "manager" ? "Manager" : "Cashier"}
+                {operatorName || "Staff"} • {operatorRole === "owner" ? "Owner" : "Cashier"}
               </p>
             </div>
           </div>
@@ -132,8 +132,7 @@ export default function DashboardNav({
             <p className="mb-1 mt-4 px-3 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">Operations</p>
             {navItems.slice(4).filter(([page]) =>
               (page !== "INVENTORY" && page !== "REPORTS" && page !== "MENU-MANAGEMENT") ||
-              operatorRole === "owner" ||
-              (operatorRole === "manager" && (page === "INVENTORY" || page === "REPORTS"))
+              operatorRole === "owner"
             ).map(([page, label, icon]) => {
               const NavIcon = navIcons[icon];
               return (
@@ -159,7 +158,7 @@ export default function DashboardNav({
         <div className="space-y-2 border-t border-[#BFC9BF] pt-4 dark:border-[#3F4942]">
           {settingsOpen && (
             <div className="space-y-1 rounded-lg bg-[#EBEFE9] p-2 dark:bg-[#1C211D]">
-              {(operatorRole === "owner" || operatorRole === "manager") && (
+              {operatorRole === "owner" && (
                 <button
                   type="button"
                   onClick={() => {

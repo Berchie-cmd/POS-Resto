@@ -4,7 +4,7 @@ This template provides a minimal setup to get React working in Vite with HMR and
 
 ## Multi-branch demo
 
-The POS demo includes Branch 1 and Branch 2. Employee POS data is scoped to the branch selected at sign-in; managers can view reports, order history, and inventory for that selected branch; owners can compare sales and history across both branches and switch the active branch for POS and inventory work. Branch inventories are stored separately, and orders are tagged with their branch.
+The POS demo includes Branch 1 and Branch 2. Employee POS data is scoped to the branch selected at sign-in; owners can compare sales and history across both branches and switch the active branch for POS and inventory work. Branch inventories are stored separately, and orders are tagged with their branch.
 
 This is a browser-only demo, not production access control: sign-in details are not authenticated, role checks run in the client, and localStorage does not sync data between devices. Use server-side authentication and authorization with a shared database before relying on this for real staff or multi-location operations.
 

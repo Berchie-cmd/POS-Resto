@@ -31,9 +31,7 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
   const roleHint =
     role === "owner"
       ? "Owner access: View reports and history across both branches. POS and inventory use the branch selected at sign-in."
-      : role === "manager"
-        ? "Manager access: Use the POS and view reports, history, and inventory for the selected branch."
-        : "Employee access: Take orders and manage pending tickets for the selected branch.";
+      : "Employee access: Take orders and manage pending tickets for the selected branch.";
 
   return (
     <div className="min-h-screen bg-[#F7FAF4] text-[#181D19] transition-colors dark:bg-[#101411] dark:text-[#E0E3DE] lg:grid lg:grid-cols-12">
@@ -109,10 +107,9 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
             </div>
           </header>
 
-          <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#EBEFE9] p-1 dark:bg-[#1C211D]" role="tablist" aria-label="Account role">
+          <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#EBEFE9] p-1 dark:bg-[#1C211D]" role="tablist" aria-label="Account role">
             {[
               ["employee", "Employee"],
-              ["manager", "Manager"],
               ["owner", "Owner"],
             ].map(([roleValue, label]) => (
               <button

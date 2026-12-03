@@ -82,37 +82,43 @@ export default function DashboardCatalog({ activePage, menu, inventory, cartCoun
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="relative">
-            <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#6F7A71]">⌕</span>
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              type="search"
-              placeholder="Search dishes..."
-              className="min-h-10 w-44 rounded-full border border-[#BFC9BF] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#005230] focus:ring-2 focus:ring-[#005230]/20 dark:border-[#3F4942] dark:bg-[#181D19]"
-            />
-          </label>
+          {activePage !== "FEATURES" && (
+            <label className="relative">
+              <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#6F7A71]">⌕</span>
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                type="search"
+                placeholder="Search dishes..."
+                className="min-h-10 w-44 rounded-full border border-[#BFC9BF] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#005230] focus:ring-2 focus:ring-[#005230]/20 dark:border-[#3F4942] dark:bg-[#181D19]"
+              />
+            </label>
+          )}
 
-          <div className="flex rounded-full bg-[#E6E9E3] p-1 dark:bg-[#272B27]">
-            {["Dine-in", "Takeout"].map((type) => (
+          {activePage !== "FEATURES" && (
+            <>
+              <div className="flex rounded-full bg-[#E6E9E3] p-1 dark:bg-[#272B27]">
+                {["Dine-in", "Takeout"].map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => setOrderType(type)}
+                    className={`min-h-8 rounded-full px-3 text-sm font-semibold ${orderType === type ? "bg-[#005230] text-white dark:bg-[#8AD7A7] dark:text-[#003920]" : "text-[#496552] dark:text-[#AFCEB7]"}`}
+                  >
+                    {type}
+                  </button>
+                ))}
+              </div>
+
               <button
-                key={type}
                 type="button"
-                onClick={() => setOrderType(type)}
-                className={`min-h-8 rounded-full px-3 text-sm font-semibold ${orderType === type ? "bg-[#005230] text-white dark:bg-[#8AD7A7] dark:text-[#003920]" : "text-[#496552] dark:text-[#AFCEB7]"}`}
+                onClick={onCheckout}
+                className="min-h-10 rounded-full bg-[#005230] px-4 text-sm font-semibold text-white dark:bg-[#8AD7A7] dark:text-[#003920]"
               >
-                {type}
+                Checkout ({cartCount})
               </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={onCheckout}
-            className="min-h-10 rounded-full bg-[#005230] px-4 text-sm font-semibold text-white dark:bg-[#8AD7A7] dark:text-[#003920]"
-          >
-            Checkout ({cartCount})
-          </button>
+            </>
+          )}
         </div>
       </header>
 

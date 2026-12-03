@@ -102,8 +102,8 @@ function App() {
   const [operatorName, setOperatorName] = useState("");
   const [activeBranchId, setActiveBranchId] = useState(defaultBranchId);
   const activeBranch = branches.find((branch) => branch.id === activeBranchId) || branches[0];
-  const canViewReports = operatorRole === "owner" || operatorRole === "manager";
-  const canManageInventory = operatorRole === "owner" || operatorRole === "manager";
+  const canViewReports = operatorRole === "owner";
+  const canManageInventory = operatorRole === "owner";
   const [cart, setCart] = useState([]);
   const [cartNotice, setCartNotice] = useState("");
   const [orderHistory, setOrderHistory] = useState(() => loadOrders("rd-order-history"));

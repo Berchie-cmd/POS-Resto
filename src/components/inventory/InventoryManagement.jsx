@@ -8,7 +8,6 @@ export default function InventoryManagement({ menu, inventory, branchName, onSet
         .map((item) => [item.name, String(inventory[item.name] ?? 0)]),
     ),
   );
-  const items = Object.values(menu).flat();
   const toppingItems = [
     { name: "CUT PORK CHOP", image: "/cutporkchop.jpg", detail: "Inventory ingredient" },
     { name: "VEGES", image: "/veges.jpg", detail: "Inventory ingredient" },
@@ -19,7 +18,6 @@ export default function InventoryManagement({ menu, inventory, branchName, onSet
     ["For Sharing", menu.desserts ?? [], "portions"],
     ["Toppings", toppingItems, "kg"],
   ];
-  const lowStockCount = items.filter((item) => inventory[item.name] <= 5).length;
 
   function saveStock(event, itemName, unit) {
     event.preventDefault();
@@ -34,9 +32,6 @@ export default function InventoryManagement({ menu, inventory, branchName, onSet
         <h1 className="text-[28px] font-bold leading-8">Inventory</h1>
         <p className="mt-1 text-sm text-[#496552] dark:text-[#AFCEB7]">
           {branchName} stock only. Update available portions; stock is deducted when an order is paid.
-        </p>
-        <p className="mt-3 inline-flex rounded-full bg-[#FFF1C2] px-3 py-1 text-sm font-semibold text-[#644B00] dark:bg-[#4A3900] dark:text-[#FFE08A]">
-          {lowStockCount} {lowStockCount === 1 ? "item" : "items"} low or out of stock
         </p>
       </header>
 
