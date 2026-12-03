@@ -67,7 +67,7 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
               Fresh from the grill, served fast.
             </h1>
             <p className="text-base leading-6 text-white/90">
-              Manage dine-in tables, takeout queues, kitchen pending tickets,
+              Manage dine-in orders, takeout queues, kitchen pending tickets,
               and cash, card, or e-wallet payments.
             </p>
           </div>
@@ -76,7 +76,7 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
         <div className="relative z-10 flex items-center justify-between gap-4 rounded-lg border border-white/15 bg-white/10 p-4">
           <div>
             <p className="font-semibold">Counter Terminal Active</p>
-            <p className="mt-1 text-sm text-white/85">Tables 01-12 &amp; Takeout Ready • Cash, Card, E-Wallet</p>
+            <p className="mt-1 text-sm text-white/85">Dine-in &amp; Takeout Ready • Cash, Card, E-Wallet</p>
           </div>
           <span className="text-sm font-semibold tabular-nums text-white/90">v2.4</span>
         </div>

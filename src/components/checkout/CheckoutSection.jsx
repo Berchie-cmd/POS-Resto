@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Banknote, CreditCard, Smartphone, Trash2 } from "lucide-react";
 import { money } from "../../utils/money";
 
 export default function CheckoutSection({ cart, operatorRole, branchId, branchName, onQuantityChange, onRemove, onClear, onComplete, onSavePending, onBack }) {
@@ -98,7 +98,7 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                                 </button>
                                 <div>
                                     <h1 className="text-[28px] font-bold leading-[34px] text-[#181D19] dark:text-[#E0E3DE]">Current Order</h1>
-                                    <p className="font-mono text-xs text-[#005230] dark:text-[#8AD7A7]">#ORD-1042 • Dine-in • Table 04</p>
+                                    <p className="font-mono text-xs text-[#005230] dark:text-[#8AD7A7]">#ORD-1042 • Dine-in</p>
                                 </div>
                             </div>
                             <button type="button" onClick={onClear} disabled={cart.length === 0} className="self-end rounded-lg border border-[#BFC9BF] px-4 py-2 text-sm font-semibold text-[#BA1A1A] hover:bg-[#FFDAD6]/40 disabled:cursor-not-allowed disabled:opacity-40 sm:self-auto dark:border-[#3F4942] dark:text-[#FFB4AB]">Clear Order</button>
@@ -157,9 +157,14 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                                 <div>
                                     <p className="mb-2 text-xs font-semibold text-[#6F7A71] dark:text-[#BFC9BF]">Select Payment Method</p>
                                     <div className="grid grid-cols-3 gap-2">
-                                        {[["cash", "Cash", "$"], ["card", "Card", "▣"], ["e-wallet", "E-Wallet", "▦"]].map(([value, label, symbol]) => (
+                                        {[
+                                            ["cash", "Cash", Banknote],
+                                            ["card", "Card", CreditCard],
+                                            ["e-wallet", "E-Wallet", Smartphone],
+                                        ].map(([value, label, PaymentIcon]) => (
                                             <button key={value} type="button" onClick={() => setPaymentMethod(value)} className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg text-sm font-semibold ${paymentMethod === value ? "bg-[#005230] text-white dark:bg-[#8AD7A7] dark:text-[#003920]" : "border border-[#BFC9BF] bg-[#F1F5EF] text-[#181D19] dark:border-[#3F4942] dark:bg-[#1C211D] dark:text-[#E0E3DE]"}`}>
-                                                <span aria-hidden="true" className="text-lg">{symbol}</span><span>{label}</span>
+                                                <PaymentIcon aria-hidden="true" size={20} strokeWidth={2} />
+                                                <span>{label}</span>
                                             </button>
                                         ))}
                                     </div>

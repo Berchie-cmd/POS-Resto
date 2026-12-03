@@ -1,4 +1,34 @@
 import { useState } from "react";
+import {
+  BarChart3,
+  ChevronDown,
+  ChevronUp,
+  Clock3,
+  Coffee,
+  History,
+  IceCreamBowl,
+  LogOut,
+  Menu,
+  Moon,
+  Package,
+  Settings,
+  ShoppingBag,
+  Star,
+  Sun,
+  Utensils,
+  X,
+} from "lucide-react";
+
+const navIcons = {
+  star: Star,
+  lunch_dining: Utensils,
+  local_cafe: Coffee,
+  icecream: IceCreamBowl,
+  shopping_bag: ShoppingBag,
+  pending_actions: Clock3,
+  inventory: Package,
+  reports: BarChart3,
+};
 
 const navItems = [
   ["FEATURES", "Features", "star"],
@@ -29,8 +59,13 @@ export default function DashboardNav({
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   function navigate(page) {
+    setSettingsOpen(false);
     onNavigate(page);
     setMobileOpen(false);
+  }
+
+  function toggleSettings() {
+    setSettingsOpen((current) => !current);
   }
 
   return (
@@ -46,7 +81,9 @@ export default function DashboardNav({
           className="grid h-10 w-10 place-items-center rounded-full border border-[#BFC9BF] dark:border-[#3F4942]"
           aria-label="Toggle navigation"
         >
-          <span aria-hidden="true" className="text-xl">{mobileOpen ? "×" : "☰"}</span>
+          {mobileOpen
+            ? <X aria-hidden="true" size={20} strokeWidth={2} />
+            : <Menu aria-hidden="true" size={20} strokeWidth={2} />}
         </button>
       </header>
 
@@ -93,96 +130,105 @@ export default function DashboardNav({
 
           <nav aria-label="POS navigation" className="flex flex-col gap-1">
             <p className="mb-1 px-3 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">Menu</p>
-            {navItems.slice(0, 4).map(([page, label, icon]) => (
+            {navItems.slice(0, 4).map(([page, label, icon]) => {
+              const NavIcon = navIcons[icon];
+              return (
               <button
                 key={page}
                 type="button"
                 onClick={() => navigate(page)}
                 className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold ${activePage === page ? "bg-[#005230] text-white dark:bg-[#8AD7A7] dark:text-[#003920]" : "text-[#181D19] hover:bg-[#E6E9E3] dark:text-[#E0E3DE] dark:hover:bg-[#272B27]"}`}
               >
-                <span aria-hidden="true" className="w-5 text-center text-base">{icon === "star" ? "★" : icon === "lunch_dining" ? "◫" : icon === "local_cafe" ? "◡" : "◇"}</span>
+                <NavIcon aria-hidden="true" className="shrink-0" size={20} strokeWidth={2} />
                 <span>{label}</span>
               </button>
-            ))}
+              );
+            })}
 
             <p className="mb-1 mt-4 px-3 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">Operations</p>
             {navItems.slice(4).filter(([page]) =>
               (page !== "INVENTORY" && page !== "REPORTS") ||
               operatorRole === "owner" ||
               (operatorRole === "manager" && (page === "INVENTORY" || page === "REPORTS"))
-            ).map(([page, label, icon]) => (
-              <button
-                key={page}
-                type="button"
-                onClick={() => navigate(page)}
-                className={`flex min-h-11 items-center justify-between rounded-lg px-3 text-left text-sm font-semibold ${activePage === page ? "bg-[#005230] text-white dark:bg-[#8AD7A7] dark:text-[#003920]" : "text-[#181D19] hover:bg-[#E6E9E3] dark:text-[#E0E3DE] dark:hover:bg-[#272B27]"}`}
-              >
-                <span className="flex items-center gap-3">
-                  <span aria-hidden="true" className="w-5 text-center">{icon === "shopping_bag" ? "▢" : icon === "pending_actions" ? "◷" : icon === "reports" ? "▥" : "▤"}</span>
-                  <span>{label}</span>
-                </span>
-                {page === "CHECKOUT" && cartCount > 0 && (
-                  <span className="rounded-full bg-[#C8E7D0] px-2 py-0.5 text-xs text-[#1B3626] dark:bg-[#314D3B] dark:text-[#CBEAD2]">{cartCount}</span>
-                )}
-              </button>
-            ))}
+            ).map(([page, label, icon]) => {
+              const NavIcon = navIcons[icon];
+              return (
+                <button
+                  key={page}
+                  type="button"
+                  onClick={() => navigate(page)}
+                  className={`flex min-h-11 items-center justify-between rounded-lg px-3 text-left text-sm font-semibold ${activePage === page ? "bg-[#005230] text-white dark:bg-[#8AD7A7] dark:text-[#003920]" : "text-[#181D19] hover:bg-[#E6E9E3] dark:text-[#E0E3DE] dark:hover:bg-[#272B27]"}`}
+                >
+                  <span className="flex items-center gap-3">
+                    <NavIcon aria-hidden="true" className="shrink-0" size={20} strokeWidth={2} />
+                    <span>{label}</span>
+                  </span>
+                  {page === "CHECKOUT" && cartCount > 0 && (
+                    <span className="rounded-full bg-[#C8E7D0] px-2 py-0.5 text-xs text-[#1B3626] dark:bg-[#314D3B] dark:text-[#CBEAD2]">{cartCount}</span>
+                  )}
+                </button>
+              );
+            })}
           </nav>
         </div>
 
         <div className="space-y-2 border-t border-[#BFC9BF] pt-4 dark:border-[#3F4942]">
-          {(operatorRole === "owner" || operatorRole === "manager") && (
-            <div className="space-y-2">
-              {settingsOpen && (
-                <div className="space-y-1 rounded-lg bg-[#EBEFE9] p-2 dark:bg-[#1C211D]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigate("HISTORY");
-                      setSettingsOpen(false);
-                    }}
-                    className="min-h-10 w-full rounded-lg px-3 text-left text-sm font-semibold hover:bg-[#E6E9E3] dark:hover:bg-[#272B27]"
-                  >
-                    Order History
-                  </button>
-                  <button
-                    type="button"
-                    onClick={toggleDark}
-                    className="flex min-h-10 w-full items-center justify-between rounded-lg px-3 text-left text-sm font-semibold hover:bg-[#E6E9E3] dark:hover:bg-[#272B27]"
-                  >
-                    <span>Dark Mode</span>
-                    <span className="text-xs text-[#005230] dark:text-[#8AD7A7]">{darkMode ? "ON" : "OFF"}</span>
-                  </button>
-                </div>
+          {settingsOpen && (
+            <div className="space-y-1 rounded-lg bg-[#EBEFE9] p-2 dark:bg-[#1C211D]">
+              {(operatorRole === "owner" || operatorRole === "manager") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate("HISTORY");
+                    setSettingsOpen(false);
+                  }}
+                  className="min-h-10 w-full rounded-lg px-3 text-left text-sm font-semibold hover:bg-[#E6E9E3] dark:hover:bg-[#272B27]"
+                >
+                  <span className="flex items-center gap-3">
+                    <History aria-hidden="true" size={18} strokeWidth={2} />
+                    <span>Order History</span>
+                  </span>
+                </button>
               )}
               <button
                 type="button"
-                onClick={() => setSettingsOpen((open) => !open)}
-                aria-expanded={settingsOpen}
-                className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-sm font-semibold ${settingsOpen ? "bg-[#005230] text-white dark:bg-[#8AD7A7] dark:text-[#003920]" : "bg-[#EBEFE9] hover:bg-[#E6E9E3] dark:bg-[#1C211D] dark:hover:bg-[#272B27]"}`}
+                onClick={toggleDark}
+                className="flex min-h-10 w-full items-center justify-between rounded-lg px-3 text-left text-sm font-semibold hover:bg-[#E6E9E3] dark:hover:bg-[#272B27]"
               >
-                <span>Settings</span>
-                <span aria-hidden="true">{settingsOpen ? "⌃" : "⌄"}</span>
+                <span className="flex items-center gap-3">
+                  {darkMode
+                    ? <Sun aria-hidden="true" size={18} strokeWidth={2} />
+                    : <Moon aria-hidden="true" size={18} strokeWidth={2} />}
+                  <span>Dark Mode</span>
+                </span>
+                <span className="text-xs text-[#005230] dark:text-[#8AD7A7]">{darkMode ? "ON" : "OFF"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSettingsOpen(false);
+                  onLogout();
+                }}
+                className="flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold text-[#BA1A1A] hover:bg-[#FFDAD6]/60 dark:text-[#FFB4AB] dark:hover:bg-[#93000A]/30"
+              >
+                <LogOut aria-hidden="true" size={18} strokeWidth={2} />
+                <span>Log Out</span>
               </button>
             </div>
           )}
-
-          {operatorRole !== "owner" && (
-            <button
-              type="button"
-              onClick={toggleDark}
-              className="flex min-h-11 w-full items-center justify-between rounded-lg bg-[#EBEFE9] px-3 text-sm font-semibold dark:bg-[#1C211D]"
-            >
-              <span>Dark Mode</span>
-              <span className="text-xs text-[#005230] dark:text-[#8AD7A7]">{darkMode ? "ON" : "OFF"}</span>
-            </button>
-          )}
-
           <button
             type="button"
-            onClick={onLogout}
-            className="min-h-11 w-full rounded-lg px-3 text-left text-sm font-semibold text-[#BA1A1A] hover:bg-[#FFDAD6]/60 dark:text-[#FFB4AB] dark:hover:bg-[#93000A]/30"
+            onClick={toggleSettings}
+            aria-expanded={settingsOpen}
+            className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-sm font-semibold ${settingsOpen ? "bg-[#005230] text-white dark:bg-[#8AD7A7] dark:text-[#003920]" : "bg-[#EBEFE9] hover:bg-[#E6E9E3] dark:bg-[#1C211D] dark:hover:bg-[#272B27]"}`}
           >
-            Log Out
+            <span className="flex items-center gap-3">
+              <Settings aria-hidden="true" size={20} strokeWidth={2} />
+              <span>Settings</span>
+            </span>
+            {settingsOpen
+              ? <ChevronUp aria-hidden="true" size={18} strokeWidth={2} />
+              : <ChevronDown aria-hidden="true" size={18} strokeWidth={2} />}
           </button>
         </div>
       </aside>
