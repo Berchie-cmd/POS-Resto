@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { branches, defaultBranchId } from "../../data/branches";
 
 function LoginForm({ onLogin, darkMode = false, toggleDark }) {
   const [role, setRole] = useState("employee");
+  const [branchId, setBranchId] = useState(defaultBranchId);
   const [showPassword, setShowPassword] = useState(false);
   const [validationMessage, setValidationMessage] = useState("");
 
@@ -23,13 +25,15 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
     }
 
     setValidationMessage("");
-    onLogin({ role, username });
+    onLogin({ role, username, branchId });
   }
 
   const roleHint =
     role === "owner"
-      ? "Owner access: Full POS, order history analytics, menu pricing and shift settings."
-      : "Employee access: Take orders, manage pending tickets, and process payments.";
+      ? "Owner access: View reports and history across both branches. Choose an active branch for POS and inventory."
+      : role === "manager"
+        ? "Manager access: Use the POS and view reports, history, and inventory for the selected branch."
+        : "Employee access: Take orders and manage pending tickets for the selected branch.";
 
   return (
     <div className="min-h-screen bg-[#F7FAF4] text-[#181D19] transition-colors dark:bg-[#101411] dark:text-[#E0E3DE] lg:grid lg:grid-cols-12">
@@ -81,7 +85,7 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
       <main className="flex min-h-screen flex-col items-center justify-between gap-6 p-5 sm:p-8 lg:col-span-6 lg:p-10">
         <div className="flex w-full max-w-md items-center justify-between gap-3">
           <span className="text-sm font-semibold text-[#496552] dark:text-[#AFCEB7]">
-            Encrypted Staff Session
+            Demo Staff Sign In
           </span>
           <button
             type="button"
@@ -100,14 +104,15 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
             <div>
               <h2 className="text-[28px] font-bold leading-8">Staff Sign In</h2>
               <p className="mt-1 text-sm text-[#3F4942] dark:text-[#BFC9BF]">
-                Select your role and enter your credentials to open the register.
+                Select a demo role and branch to open the register.
               </p>
             </div>
           </header>
 
-          <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#EBEFE9] p-1 dark:bg-[#1C211D]" role="tablist" aria-label="Account role">
+          <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#EBEFE9] p-1 dark:bg-[#1C211D]" role="tablist" aria-label="Account role">
             {[
               ["employee", "Employee"],
+              ["manager", "Manager"],
               ["owner", "Owner"],
             ].map(([roleValue, label]) => (
               <button
@@ -133,6 +138,19 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
                 {validationMessage}
               </div>
             )}
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-semibold">Branch</span>
+              <select
+                name="branch"
+                value={branchId}
+                onChange={(event) => setBranchId(event.target.value)}
+                className="min-h-11 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm outline-none focus:border-[#005230] focus:ring-2 focus:ring-[#005230]/20 dark:border-[#3F4942] dark:bg-[#101411]"
+              >
+                {branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>{branch.name}</option>
+                ))}
+              </select>
+            </label>
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-semibold">Username</span>
               <input
@@ -194,7 +212,7 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
         </section>
 
         <footer className="w-full max-w-md text-center text-sm text-[#496552] dark:text-[#89938A]">
-          RD&apos;s Fudhaws Food House • Need terminal access? Ask the store owner.
+          Demo only: sign-in details are not verified, role restrictions run in the browser, and data is stored here. Use server-side access control and a shared database before real staff use.
         </footer>
       </main>
     </div>

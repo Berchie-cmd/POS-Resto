@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export default function InventoryManagement({ menu, inventory, onSetStock }) {
+export default function InventoryManagement({ menu, inventory, branchName, onSetStock }) {
   const [drafts, setDrafts] = useState(() =>
     Object.fromEntries(
       Object.values(menu)
@@ -23,7 +23,7 @@ export default function InventoryManagement({ menu, inventory, onSetStock }) {
       <header className="mb-6">
         <h1 className="text-[28px] font-bold leading-8">Inventory</h1>
         <p className="mt-1 text-sm text-[#496552] dark:text-[#AFCEB7]">
-          Update available portions. Stock is deducted when an order is paid.
+          {branchName} stock only. Update available portions; stock is deducted when an order is paid.
         </p>
         <p className="mt-3 inline-flex rounded-full bg-[#FFF1C2] px-3 py-1 text-sm font-semibold text-[#644B00] dark:bg-[#4A3900] dark:text-[#FFE08A]">
           {lowStockCount} {lowStockCount === 1 ? "item" : "items"} low or out of stock

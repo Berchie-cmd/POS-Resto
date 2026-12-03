@@ -9,6 +9,7 @@ import PendingOrders from "./components/pending/PendingOrders";
 import InventoryManagement from "./components/inventory/InventoryManagement";
 import SalesReport from "./components/reports/SalesReport";
 import { menu } from "./data/menuData";
+import { branches, defaultBranchId } from "./data/branches";
 import { money } from "./utils/money";
 import LoginForm from "./components/auth/LoginForm";
 import { ConfirmDialog } from "./components/ui/DashboardDialog";
@@ -18,56 +19,78 @@ const defaultInventory = Object.fromEntries(
   menuItems.map((item) => [item.name, 20]),
 );
 
+function loadOrders(storageKey) {
+  try {
+    const savedOrders = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    if (!Array.isArray(savedOrders)) return [];
+    return savedOrders.map((order) => ({
+      ...order,
+      branchId: order.branchId || defaultBranchId,
+    }));
+  } catch (error) {
+    console.error(`Could not load ${storageKey}.`, error);
+    return [];
+  }
+}
+
+function normalizeInventory(savedInventory) {
+  if (!savedInventory || typeof savedInventory !== "object" || Array.isArray(savedInventory)) {
+    return defaultInventory;
+  }
+
+  return Object.fromEntries(
+    Object.entries(defaultInventory).map(([itemName, initialQuantity]) => {
+      const savedQuantity = savedInventory[itemName];
+      return [
+        itemName,
+        Number.isInteger(savedQuantity) && savedQuantity >= 0
+          ? savedQuantity
+          : initialQuantity,
+      ];
+    }),
+  );
+}
+
+function loadInventoryByBranch() {
+  try {
+    const savedByBranch = JSON.parse(
+      localStorage.getItem("rd-inventory-by-branch") || "null",
+    );
+    const legacyInventory = JSON.parse(localStorage.getItem("rd-inventory") || "null");
+
+    return Object.fromEntries(
+      branches.map(({ id }) => [
+        id,
+        normalizeInventory(
+          savedByBranch?.[id] || (id === defaultBranchId ? legacyInventory : null),
+        ),
+      ]),
+    );
+  } catch (error) {
+    console.error("Could not load saved inventory; using starting stock.", error);
+    return Object.fromEntries(branches.map(({ id }) => [id, defaultInventory]));
+  }
+}
+
 function App() {
   // Keep the theme state here so the navbar can toggle it.
   const [darkMode, setDarkMode] = useState(false);
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [operatorRole, setOperatorRole] = useState("");
   const [operatorName, setOperatorName] = useState("");
+  const [activeBranchId, setActiveBranchId] = useState(defaultBranchId);
+  const activeBranch = branches.find((branch) => branch.id === activeBranchId) || branches[0];
+  const canViewReports = operatorRole === "owner" || operatorRole === "manager";
+  const canManageInventory = operatorRole === "owner" || operatorRole === "manager";
   const [cart, setCart] = useState([]);
   const [cartNotice, setCartNotice] = useState("");
-  const [orderHistory, setOrderHistory] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("rd-order-history") || "[]");
-    } catch {
-      return [];
-    }
-  });
-  const [pendingOrders, setPendingOrders] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("rd-pending-orders") || "[]");
-    } catch {
-      return [];
-    }
-  });
-  const [inventory, setInventory] = useState(() => {
-    try {
-      const savedInventory = JSON.parse(
-        localStorage.getItem("rd-inventory") || "null",
-      );
-      if (!savedInventory || typeof savedInventory !== "object" || Array.isArray(savedInventory)) {
-        return defaultInventory;
-      }
-
-      return Object.fromEntries(
-        Object.entries(defaultInventory).map(([itemName, initialQuantity]) => {
-          const savedQuantity = savedInventory[itemName];
-          return [
-            itemName,
-            Number.isInteger(savedQuantity) && savedQuantity >= 0
-              ? savedQuantity
-              : initialQuantity,
-          ];
-        }),
-      );
-    } catch (error) {
-      console.error("Could not load saved inventory; using starting stock.", error);
-      return defaultInventory;
-    }
-  });
+  const [orderHistory, setOrderHistory] = useState(() => loadOrders("rd-order-history"));
+  const [pendingOrders, setPendingOrders] = useState(() => loadOrders("rd-pending-orders"));
+  const [inventoryByBranch, setInventoryByBranch] = useState(loadInventoryByBranch);
+  const inventory = inventoryByBranch[activeBranchId] || defaultInventory;
   const [editingPendingId, setEditingPendingId] = useState(null);
   const [deletePendingId, setDeletePendingId] = useState(null);
-  const [clearHistoryOpen, setClearHistoryOpen] = useState(false);
+  const [clearHistoryScope, setClearHistoryScope] = useState(undefined);
   const [appNotice, setAppNotice] = useState(null);
   const cartNoticeTimer = useRef(null);
   const appNoticeTimer = useRef(null);
@@ -79,6 +102,9 @@ function App() {
   const cartTotalCents = cart.reduce(
     (total, item) => total + Math.round(item.price * 100) * item.quantity,
     0,
+  );
+  const visiblePendingOrders = pendingOrders.filter(
+    (order) => order.branchId === activeBranchId,
   );
 
   useEffect(() => () => {
@@ -145,10 +171,10 @@ function App() {
   }
 
   function navigateTo(label) {
-    if ((label === "HISTORY" || label === "REPORTS") && operatorRole !== "owner") {
+    if ((label === "HISTORY" || label === "REPORTS") && !canViewReports) {
       return;
     }
-    if (label === "INVENTORY" && operatorRole !== "owner") {
+    if (label === "INVENTORY" && !canManageInventory) {
       return;
     }
 
@@ -174,6 +200,33 @@ function App() {
     });
   }
 
+  function changeActiveBranch(branchId) {
+    if (!branches.some((branch) => branch.id === branchId)) return;
+    if (cart.length > 0) {
+      showAppNotice("Finish or clear the current order before switching branches.", "error");
+      return;
+    }
+
+    setActiveBranchId(branchId);
+    setEditingPendingId(null);
+    setDeletePendingId(null);
+  }
+
+  function saveInventoryByBranch(nextInventoryByBranch, errorMessage) {
+    try {
+      localStorage.setItem(
+        "rd-inventory-by-branch",
+        JSON.stringify(nextInventoryByBranch),
+      );
+    } catch (error) {
+      console.error("Could not save inventory changes.", error);
+      showAppNotice(errorMessage, "error");
+      return false;
+    }
+    setInventoryByBranch(nextInventoryByBranch);
+    return true;
+  }
+
   function openCheckout() {
     navigateTo("CHECKOUT");
   }
@@ -195,9 +248,10 @@ function App() {
         <LoginForm
           darkMode={darkMode}
           toggleDark={() => setDarkMode((current) => !current)}
-          onLogin={({ role, username }) => {
+          onLogin={({ role, username, branchId }) => {
             setOperatorRole(role);
             setOperatorName(username);
+            setActiveBranchId(branchId);
             setIsSignedIn(true);
           }}
         />
@@ -211,11 +265,16 @@ function App() {
             cartCount={cartItemCount}
             operatorRole={operatorRole}
             operatorName={operatorName}
+            branchName={activeBranch.name}
+            branches={branches}
+            activeBranchId={activeBranchId}
+            onBranchChange={changeActiveBranch}
             onLogout={() => {
               setCart([]);
               setEditingPendingId(null);
               setOperatorRole("");
               setOperatorName("");
+              setActiveBranchId(defaultBranchId);
               setActivePage("FEATURES");
               setIsSignedIn(false);
             }}
@@ -293,6 +352,8 @@ function App() {
             <ExtractedCheckoutSection
               cart={cart}
               operatorRole={operatorRole}
+              branchId={activeBranchId}
+              branchName={activeBranch.name}
               onQuantityChange={changeQuantity}
               onRemove={(itemName) =>
                 setCart((currentCart) =>
@@ -316,17 +377,27 @@ function App() {
                 completedOrder.items.forEach((item) => {
                   updatedInventory[item.name] -= item.quantity;
                 });
+                const updatedInventoryByBranch = {
+                  ...inventoryByBranch,
+                  [activeBranchId]: updatedInventory,
+                };
+                const updatedHistory = [completedOrder, ...orderHistory];
                 try {
                   localStorage.setItem(
-                    "rd-inventory",
-                    JSON.stringify(updatedInventory),
+                    "rd-inventory-by-branch",
+                    JSON.stringify(updatedInventoryByBranch),
+                  );
+                  localStorage.setItem(
+                    "rd-order-history",
+                    JSON.stringify(updatedHistory),
                   );
                 } catch (error) {
-                  console.error("Could not save inventory changes.", error);
-                  showAppNotice("Inventory could not be saved. Payment was not completed.", "error");
+                  console.error("Could not save the completed order.", error);
+                  showAppNotice("The order could not be saved. Payment was not completed.", "error");
                   return false;
                 }
-                setInventory(updatedInventory);
+                setInventoryByBranch(updatedInventoryByBranch);
+                setOrderHistory(updatedHistory);
                 setCart([]);
                 if (editingPendingId) {
                   setPendingOrders((currentOrders) => {
@@ -337,14 +408,6 @@ function App() {
                   setEditingPendingId(null);
                 }
 
-                setOrderHistory((currentHistory) => {
-                  const updatedHistory = [completedOrder, ...currentHistory];
-                  localStorage.setItem(
-                    "rd-order-history",
-                    JSON.stringify(updatedHistory),
-                  );
-                  return updatedHistory;
-                });
                 return true;
               }}
               onSavePending={() => {
@@ -355,6 +418,7 @@ function App() {
                     ? pendingOrders.find((order) => order.id === editingPendingId)?.orderNumber
                     : `PENDING-${now.getTime()}`,
                   createdAt: now.toLocaleString(),
+                  branchId: activeBranchId,
                   items: cart.map((item) => ({ ...item })),
                   totalCents: cart.reduce(
                     (total, item) => total + Math.round(item.price * 100) * item.quantity,
@@ -376,7 +440,7 @@ function App() {
             />
           ) : activePage === "PENDING" ? (
             <PendingOrders
-              orders={pendingOrders}
+              orders={visiblePendingOrders}
               onResume={(order) => {
                 setCart(order.items);
                 setEditingPendingId(order.id);
@@ -384,32 +448,36 @@ function App() {
               }}
               onDelete={(orderId) => setDeletePendingId(orderId)}
             />
-          ) : activePage === "INVENTORY" && operatorRole === "owner" ? (
+          ) : activePage === "INVENTORY" && canManageInventory ? (
             <InventoryManagement
+              key={activeBranchId}
               menu={menu}
               inventory={inventory}
+              branchName={activeBranch.name}
               onSetStock={(itemName, quantity) => {
                 const updatedInventory = { ...inventory, [itemName]: quantity };
-                try {
-                  localStorage.setItem(
-                    "rd-inventory",
-                    JSON.stringify(updatedInventory),
-                  );
-                } catch (error) {
-                  console.error("Could not save inventory changes.", error);
-                  showAppNotice("Inventory could not be saved.", "error");
-                  return;
-                }
-                setInventory(updatedInventory);
+                const updatedInventoryByBranch = {
+                  ...inventoryByBranch,
+                  [activeBranchId]: updatedInventory,
+                };
+                if (!saveInventoryByBranch(updatedInventoryByBranch, "Inventory could not be saved.")) return;
                 showAppNotice(`${itemName} stock updated`);
               }}
             />
-          ) : activePage === "REPORTS" && operatorRole === "owner" ? (
-            <SalesReport orders={orderHistory} />
-          ) : activePage === "HISTORY" ? (
+          ) : activePage === "REPORTS" && canViewReports ? (
+            <SalesReport
+              orders={orderHistory}
+              branches={branches}
+              activeBranchId={activeBranchId}
+              canViewAllBranches={operatorRole === "owner"}
+            />
+          ) : activePage === "HISTORY" && canViewReports ? (
             <OrderHistory
               orders={orderHistory}
-              onClear={() => setClearHistoryOpen(true)}
+              branches={branches}
+              canViewAllBranches={operatorRole === "owner"}
+              activeBranchId={activeBranchId}
+              onClear={(branchId) => setClearHistoryScope(branchId)}
             />
           ) : activePage === "ABOUT" ? (
             <About onBack={() => navigateTo("FEATURES")} />
@@ -441,15 +509,27 @@ function App() {
             }}
           />
           <ConfirmDialog
-            open={clearHistoryOpen}
-            title="Clear order history?"
-            message="All completed orders will be permanently removed from this browser."
+            open={clearHistoryScope !== undefined}
+            title={clearHistoryScope ? `Clear ${branches.find((branch) => branch.id === clearHistoryScope)?.name || "branch"} history?` : "Clear all order history?"}
+            message={clearHistoryScope
+              ? "Completed orders for this branch will be permanently removed from this browser."
+              : "Completed orders from both branches will be permanently removed from this browser."}
             confirmLabel="Clear history"
-            onCancel={() => setClearHistoryOpen(false)}
+            onCancel={() => setClearHistoryScope(undefined)}
             onConfirm={() => {
-              setOrderHistory([]);
-              localStorage.removeItem("rd-order-history");
-              setClearHistoryOpen(false);
+              const updatedHistory = clearHistoryScope
+                ? orderHistory.filter((order) => order.branchId !== clearHistoryScope)
+                : [];
+              try {
+                localStorage.setItem("rd-order-history", JSON.stringify(updatedHistory));
+              } catch (error) {
+                console.error("Could not clear order history.", error);
+                showAppNotice("Order history could not be cleared.", "error");
+                setClearHistoryScope(undefined);
+                return;
+              }
+              setOrderHistory(updatedHistory);
+              setClearHistoryScope(undefined);
               showAppNotice("Order history cleared", "success");
             }}
           />

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { money } from "../../utils/money";
 
-export default function CheckoutSection({ cart, operatorRole, onQuantityChange, onRemove, onClear, onComplete, onSavePending, onBack }) {
+export default function CheckoutSection({ cart, operatorRole, branchId, branchName, onQuantityChange, onRemove, onClear, onComplete, onSavePending, onBack }) {
     const [paymentMethod, setPaymentMethod] = useState("cash");
     const [confirmation, setConfirmation] = useState(null);
     const [has20PercentDiscount, setHas20PercentDiscount] = useState(false);
@@ -32,6 +32,8 @@ export default function CheckoutSection({ cart, operatorRole, onQuantityChange, 
             totalCents,
             paymentMethod,
             operatorRole,
+            branchId,
+            branchName,
         };
 
         if (onComplete(completedOrder)) {
@@ -59,7 +61,8 @@ export default function CheckoutSection({ cart, operatorRole, onQuantityChange, 
                                 <p className="mt-4 text-left text-sm">
                                     Order: {confirmation.orderNumber}<br />
                                     Date: {confirmation.completedAt}<br />
-                                    Served by: {confirmation.operatorRole.charAt(0).toUpperCase() + confirmation.operatorRole.slice(1)}
+                                    Served by: {confirmation.operatorRole.charAt(0).toUpperCase() + confirmation.operatorRole.slice(1)}<br />
+                                    Branch: {confirmation.branchName}
                                 </p>
                             </div>
                             <div className="my-5 border-t border-dashed border-gray-400" />

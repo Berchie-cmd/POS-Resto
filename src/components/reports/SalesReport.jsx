@@ -52,11 +52,20 @@ function SummaryCard({ label, value, detail }) {
   );
 }
 
-export default function SalesReport({ orders }) {
+export default function SalesReport({
+  orders,
+  branches,
+  activeBranchId,
+  canViewAllBranches,
+}) {
   const [todayKey] = useState(() => getDateKey(new Date()));
   const [period, setPeriod] = useState("today");
   const [customStart, setCustomStart] = useState(todayKey);
   const [customEnd, setCustomEnd] = useState(todayKey);
+  const [selectedBranchId, setSelectedBranchId] = useState(
+    canViewAllBranches ? "all" : activeBranchId,
+  );
+  const reportBranchId = canViewAllBranches ? selectedBranchId : activeBranchId;
 
   let startKey = todayKey;
   let endKey = todayKey;
@@ -71,14 +80,30 @@ export default function SalesReport({ orders }) {
   }
 
   const hasValidRange = Boolean(startKey && endKey && startKey <= endKey);
+  const branchOrders = orders.filter(
+    (order) => reportBranchId === "all" || order.branchId === reportBranchId,
+  );
   const reportOrders = hasValidRange
-    ? orders.filter((order) => {
+    ? branchOrders.filter((order) => {
         const orderDate = getOrderDate(order);
         if (!orderDate) return false;
         const orderDateKey = getDateKey(orderDate);
         return orderDateKey >= startKey && orderDateKey <= endKey;
       })
     : [];
+  const branchTotals = branches.map((branch) => {
+    const branchOrdersForPeriod = reportOrders.filter(
+      (order) => order.branchId === branch.id,
+    );
+    return {
+      ...branch,
+      orderCount: branchOrdersForPeriod.length,
+      salesCents: branchOrdersForPeriod.reduce(
+        (total, order) => total + getOrderTotal(order),
+        0,
+      ),
+    };
+  });
   const totalSalesCents = reportOrders.reduce(
     (total, order) => total + getOrderTotal(order),
     0,
@@ -129,19 +154,40 @@ export default function SalesReport({ orders }) {
             Summary of completed, paid orders.
           </p>
         </div>
-        <label className="flex flex-col gap-1 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
-          Report period
-          <select
-            value={period}
-            onChange={(event) => setPeriod(event.target.value)}
-            className="min-h-10 rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm text-[#181D19] dark:border-[#3F4942] dark:bg-[#181D19] dark:text-[#E0E3DE]"
-          >
-            <option value="today">Today</option>
-            <option value="7days">Last 7 days</option>
-            <option value="month">This month</option>
-            <option value="custom">Custom range</option>
-          </select>
-        </label>
+        <div className="flex flex-wrap gap-3">
+          {canViewAllBranches ? (
+            <label className="flex flex-col gap-1 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
+              Branch
+              <select
+                value={selectedBranchId}
+                onChange={(event) => setSelectedBranchId(event.target.value)}
+                className="min-h-10 rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm text-[#181D19] dark:border-[#3F4942] dark:bg-[#181D19] dark:text-[#E0E3DE]"
+              >
+                <option value="all">All branches</option>
+                {branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>{branch.name}</option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className="flex items-end pb-2 text-sm font-semibold text-[#496552] dark:text-[#AFCEB7]">
+              {branches.find((branch) => branch.id === activeBranchId)?.name}
+            </p>
+          )}
+          <label className="flex flex-col gap-1 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
+            Report period
+            <select
+              value={period}
+              onChange={(event) => setPeriod(event.target.value)}
+              className="min-h-10 rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm text-[#181D19] dark:border-[#3F4942] dark:bg-[#181D19] dark:text-[#E0E3DE]"
+            >
+              <option value="today">Today</option>
+              <option value="7days">Last 7 days</option>
+              <option value="month">This month</option>
+              <option value="custom">Custom range</option>
+            </select>
+          </label>
+        </div>
       </header>
 
       {period === "custom" && (
@@ -185,6 +231,19 @@ export default function SalesReport({ orders }) {
               value={money.format(discountCents / 100)}
             />
           </section>
+
+          {canViewAllBranches && reportBranchId === "all" && (
+            <section className="mt-6 grid gap-4 sm:grid-cols-2">
+              {branchTotals.map((branch) => (
+                <SummaryCard
+                  key={branch.id}
+                  label={`${branch.name} sales`}
+                  value={money.format(branch.salesCents / 100)}
+                  detail={`${branch.orderCount} paid ${branch.orderCount === 1 ? "order" : "orders"}`}
+                />
+              ))}
+            </section>
+          )}
 
           {reportOrders.length === 0 ? (
             <p className="mt-6 rounded-lg border border-dashed border-[#BFC9BF] p-8 text-center text-sm text-[#496552] dark:border-[#3F4942] dark:text-[#AFCEB7]">

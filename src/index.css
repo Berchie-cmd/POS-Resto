@@ -5,6 +5,15 @@
 /* Lets us use "dark:" classes whenever a parent has the class "dark" */
 @custom-variant dark (&:where(.dark, .dark *));
 
+.scrollbar-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}
+
 @media print {
   @page {
     size: 80mm 240mm;

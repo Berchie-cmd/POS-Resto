@@ -20,6 +20,10 @@ export default function DashboardNav({
   cartCount = 0,
   operatorRole = "employee",
   operatorName = "",
+  branchName = "Branch 1",
+  branches = [],
+  activeBranchId = "branch-1",
+  onBranchChange,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -56,7 +60,7 @@ export default function DashboardNav({
       )}
 
       <aside
-        className={`fixed bottom-0 left-0 top-0 z-40 flex w-60 flex-col justify-between border-r border-[#BFC9BF] bg-[#F1F5EF] p-4 transition-transform duration-200 dark:border-[#3F4942] dark:bg-[#181D19] md:translate-x-0 ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
+        className={`fixed bottom-0 left-0 top-0 z-40 flex w-60 flex-col justify-between overflow-y-auto scrollbar-hidden border-r border-[#BFC9BF] bg-[#F1F5EF] p-4 transition-transform duration-200 dark:border-[#3F4942] dark:bg-[#181D19] md:translate-x-0 ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         <div>
           <div className="mb-6 flex items-center gap-2 px-1">
@@ -64,10 +68,28 @@ export default function DashboardNav({
             <div className="min-w-0">
               <p className="truncate font-semibold">RD&apos;s Fudhaws</p>
               <p className="truncate text-xs text-[#496552] dark:text-[#AFCEB7]">
-                {operatorName || "Staff"} • {operatorRole === "owner" ? "Owner" : "Cashier"}
+                {operatorName || "Staff"} • {operatorRole === "owner" ? "Owner" : operatorRole === "manager" ? "Manager" : "Cashier"}
               </p>
             </div>
           </div>
+          {operatorRole === "owner" ? (
+            <label className="mb-5 flex flex-col gap-1 px-1 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
+              Active branch
+              <select
+                value={activeBranchId}
+                onChange={(event) => onBranchChange(event.target.value)}
+                className="min-h-10 rounded-lg border border-[#BFC9BF] bg-white px-2 text-sm text-[#181D19] dark:border-[#3F4942] dark:bg-[#101411] dark:text-[#E0E3DE]"
+              >
+                {branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>{branch.name}</option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className="mb-5 px-1 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
+              Current branch: {branchName}
+            </p>
+          )}
 
           <nav aria-label="POS navigation" className="flex flex-col gap-1">
             <p className="mb-1 px-3 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">Menu</p>
@@ -85,7 +107,9 @@ export default function DashboardNav({
 
             <p className="mb-1 mt-4 px-3 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">Operations</p>
             {navItems.slice(4).filter(([page]) =>
-              (page !== "INVENTORY" && page !== "REPORTS") || operatorRole === "owner"
+              (page !== "INVENTORY" && page !== "REPORTS") ||
+              operatorRole === "owner" ||
+              (operatorRole === "manager" && (page === "INVENTORY" || page === "REPORTS"))
             ).map(([page, label, icon]) => (
               <button
                 key={page}
@@ -106,7 +130,7 @@ export default function DashboardNav({
         </div>
 
         <div className="space-y-2 border-t border-[#BFC9BF] pt-4 dark:border-[#3F4942]">
-          {operatorRole === "owner" && (
+          {(operatorRole === "owner" || operatorRole === "manager") && (
             <div className="space-y-2">
               {settingsOpen && (
                 <div className="space-y-1 rounded-lg bg-[#EBEFE9] p-2 dark:bg-[#1C211D]">
