@@ -28,17 +28,19 @@ const navIcons = {
   pending_actions: Clock3,
   inventory: Package,
   reports: BarChart3,
+  menu: Utensils,
 };
 
 const navItems = [
   ["FEATURES", "Features", "star"],
   ["FOODS", "Foods", "lunch_dining"],
   ["DRINKS", "Drinks", "local_cafe"],
-  ["DESERTS", "Desserts", "icecream"],
+  ["DESERTS", "For Sharing", "icecream"],
   ["CHECKOUT", "Checkout", "shopping_bag"],
   ["PENDING", "Pending", "pending_actions"],
   ["INVENTORY", "Inventory", "inventory"],
   ["REPORTS", "Sales Report", "reports"],
+  ["MENU-MANAGEMENT", "Menu Management", "menu"],
 ];
 
 export default function DashboardNav({
@@ -51,9 +53,6 @@ export default function DashboardNav({
   operatorRole = "employee",
   operatorName = "",
   branchName = "Branch 1",
-  branches = [],
-  activeBranchId = "branch-1",
-  onBranchChange,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -109,24 +108,9 @@ export default function DashboardNav({
               </p>
             </div>
           </div>
-          {operatorRole === "owner" ? (
-            <label className="mb-5 flex flex-col gap-1 px-1 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
-              Active branch
-              <select
-                value={activeBranchId}
-                onChange={(event) => onBranchChange(event.target.value)}
-                className="min-h-10 rounded-lg border border-[#BFC9BF] bg-white px-2 text-sm text-[#181D19] dark:border-[#3F4942] dark:bg-[#101411] dark:text-[#E0E3DE]"
-              >
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>{branch.name}</option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <p className="mb-5 px-1 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
-              Current branch: {branchName}
-            </p>
-          )}
+          <p className="mb-5 px-1 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
+            Active branch: {branchName}
+          </p>
 
           <nav aria-label="POS navigation" className="flex flex-col gap-1">
             <p className="mb-1 px-3 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">Menu</p>
@@ -147,7 +131,7 @@ export default function DashboardNav({
 
             <p className="mb-1 mt-4 px-3 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">Operations</p>
             {navItems.slice(4).filter(([page]) =>
-              (page !== "INVENTORY" && page !== "REPORTS") ||
+              (page !== "INVENTORY" && page !== "REPORTS" && page !== "MENU-MANAGEMENT") ||
               operatorRole === "owner" ||
               (operatorRole === "manager" && (page === "INVENTORY" || page === "REPORTS"))
             ).map(([page, label, icon]) => {

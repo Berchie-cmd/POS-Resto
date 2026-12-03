@@ -69,7 +69,7 @@ export default function DashboardCatalog({ activePage, menu, inventory, cartCoun
     FEATURES: ["POS Features", "Core capabilities built into RD's Fudhaws POS."],
     FOODS: ["Foods", "Choose a meal for the active ticket."],
     DRINKS: ["Drinks", "Add a chilled drink or beverage."],
-    DESERTS: ["Desserts", "Add a sweet finish to the active ticket."],
+    DESERTS: ["For Sharing", "Add dishes made for sharing to the active ticket."],
   };
   const [title, subtitle] = titles[activePage] || titles.FEATURES;
 

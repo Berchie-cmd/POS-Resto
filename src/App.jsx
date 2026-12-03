@@ -8,16 +8,38 @@ import OrderHistory from "./components/history/OrderHistory";
 import PendingOrders from "./components/pending/PendingOrders";
 import InventoryManagement from "./components/inventory/InventoryManagement";
 import SalesReport from "./components/reports/SalesReport";
+import MenuManagement from "./components/menu/MenuManagement";
 import { menu } from "./data/menuData";
 import { branches, defaultBranchId } from "./data/branches";
 import { money } from "./utils/money";
 import LoginForm from "./components/auth/LoginForm";
 import { ConfirmDialog } from "./components/ui/DashboardDialog";
 
+function loadMenu() {
+  try {
+    const savedMenu = JSON.parse(localStorage.getItem("rd-menu") || "null");
+    if (!savedMenu || typeof savedMenu !== "object") return menu;
+
+    return {
+      foods: Array.isArray(savedMenu.foods) ? savedMenu.foods : menu.foods,
+      drinks: Array.isArray(savedMenu.drinks) ? savedMenu.drinks : menu.drinks,
+      desserts: Array.isArray(savedMenu.desserts) ? savedMenu.desserts : menu.desserts,
+    };
+  } catch (error) {
+    console.error("Could not load saved menu.", error);
+    return menu;
+  }
+}
+
 const menuItems = Object.values(menu).flat();
 const defaultInventory = Object.fromEntries(
   menuItems.map((item) => [item.name, 20]),
 );
+
+Object.assign(defaultInventory, {
+  "CUT PORK CHOP": 10,
+  VEGES: 10,
+});
 
 function loadOrders(storageKey) {
   try {
@@ -43,7 +65,7 @@ function normalizeInventory(savedInventory) {
       const savedQuantity = savedInventory[itemName];
       return [
         itemName,
-        Number.isInteger(savedQuantity) && savedQuantity >= 0
+        Number.isFinite(savedQuantity) && savedQuantity >= 0
           ? savedQuantity
           : initialQuantity,
       ];
@@ -91,6 +113,8 @@ function App() {
   const [editingPendingId, setEditingPendingId] = useState(null);
   const [deletePendingId, setDeletePendingId] = useState(null);
   const [clearHistoryScope, setClearHistoryScope] = useState(undefined);
+  const [menuData, setMenuData] = useState(loadMenu);
+  const [removeMenuItem, setRemoveMenuItem] = useState(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [appNotice, setAppNotice] = useState(null);
   const cartNoticeTimer = useRef(null);
@@ -171,11 +195,57 @@ function App() {
     );
   }
 
+  function saveMenu(nextMenu) {
+    try {
+      localStorage.setItem("rd-menu", JSON.stringify(nextMenu));
+      setMenuData(nextMenu);
+      return true;
+    } catch (error) {
+      console.error("Could not save menu changes.", error);
+      showAppNotice("Menu could not be saved.", "error");
+      return false;
+    }
+  }
+
+  function addMenuItem(category, item) {
+    const categoryItems = menuData[category] || [];
+    if (categoryItems.some((existingItem) => existingItem.name.toLowerCase() === item.name.toLowerCase())) {
+      showAppNotice("An item with this name already exists.", "error");
+      return;
+    }
+
+    if (saveMenu({ ...menuData, [category]: [...categoryItems, item] })) {
+      const updatedInventoryByBranch = Object.fromEntries(
+        branches.map((branch) => [
+          branch.id,
+          { ...(inventoryByBranch[branch.id] || {}), [item.name]: 20 },
+        ]),
+      );
+      saveInventoryByBranch(updatedInventoryByBranch, "Menu was added, but inventory could not be saved.");
+      showAppNotice(`${item.name} added to ${category}`);
+    }
+  }
+
+  function removeMenuItemConfirmed(category, item) {
+    const nextMenu = {
+      ...menuData,
+      [category]: (menuData[category] || []).filter((existingItem) => existingItem.name !== item.name),
+    };
+
+    if (saveMenu(nextMenu)) {
+      setCart((currentCart) => currentCart.filter((cartItem) => cartItem.name !== item.name));
+      showAppNotice(`${item.name} removed from the menu`);
+    }
+  }
+
   function navigateTo(label) {
     if ((label === "HISTORY" || label === "REPORTS") && !canViewReports) {
       return;
     }
     if (label === "INVENTORY" && !canManageInventory) {
+      return;
+    }
+    if (label === "MENU-MANAGEMENT" && operatorRole !== "owner") {
       return;
     }
 
@@ -187,7 +257,8 @@ function App() {
       label === "HISTORY" ||
       label === "REPORTS" ||
       label === "PENDING" ||
-      label === "INVENTORY"
+      label === "INVENTORY" ||
+      label === "MENU-MANAGEMENT"
     ) {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
@@ -199,18 +270,6 @@ function App() {
         .getElementById(sectionId)
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
-  }
-
-  function changeActiveBranch(branchId) {
-    if (!branches.some((branch) => branch.id === branchId)) return;
-    if (cart.length > 0) {
-      showAppNotice("Finish or clear the current order before switching branches.", "error");
-      return;
-    }
-
-    setActiveBranchId(branchId);
-    setEditingPendingId(null);
-    setDeletePendingId(null);
   }
 
   function saveInventoryByBranch(nextInventoryByBranch, errorMessage) {
@@ -267,9 +326,6 @@ function App() {
             operatorRole={operatorRole}
             operatorName={operatorName}
             branchName={activeBranch.name}
-            branches={branches}
-            activeBranchId={activeBranchId}
-            onBranchChange={changeActiveBranch}
             onLogout={() => setLogoutConfirmOpen(true)}
           />
 
@@ -444,7 +500,7 @@ function App() {
           ) : activePage === "INVENTORY" && canManageInventory ? (
             <InventoryManagement
               key={activeBranchId}
-              menu={menu}
+              menu={menuData}
               inventory={inventory}
               branchName={activeBranch.name}
               onSetStock={(itemName, quantity) => {
@@ -457,9 +513,16 @@ function App() {
                 showAppNotice(`${itemName} stock updated`);
               }}
             />
+          ) : activePage === "MENU-MANAGEMENT" && operatorRole === "owner" ? (
+            <MenuManagement
+              menu={menuData}
+              onSave={addMenuItem}
+              onRequestRemove={(category, item) => setRemoveMenuItem({ category, item })}
+            />
           ) : activePage === "REPORTS" && canViewReports ? (
             <SalesReport
               orders={orderHistory}
+              menu={menuData}
               branches={branches}
               activeBranchId={activeBranchId}
               canViewAllBranches={operatorRole === "owner"}
@@ -477,7 +540,7 @@ function App() {
           ) : (
             <DashboardCatalog
               activePage={activePage}
-              menu={menu}
+              menu={menuData}
               inventory={inventory}
               cartCount={cartItemCount}
               onAdd={addToCart}
@@ -499,6 +562,19 @@ function App() {
               });
               setDeletePendingId(null);
               showAppNotice("Pending order deleted", "success");
+            }}
+          />
+          <ConfirmDialog
+            open={removeMenuItem !== null}
+            title="Remove menu item?"
+            message={removeMenuItem ? `${removeMenuItem.item.name} will be removed from the menu.` : ""}
+            confirmLabel="Remove item"
+            onCancel={() => setRemoveMenuItem(null)}
+            onConfirm={() => {
+              if (removeMenuItem) {
+                removeMenuItemConfirmed(removeMenuItem.category, removeMenuItem.item);
+              }
+              setRemoveMenuItem(null);
             }}
           />
           <ConfirmDialog

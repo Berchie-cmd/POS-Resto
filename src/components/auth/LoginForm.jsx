@@ -30,7 +30,7 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
 
   const roleHint =
     role === "owner"
-      ? "Owner access: View reports and history across both branches. Choose an active branch for POS and inventory."
+      ? "Owner access: View reports and history across both branches. POS and inventory use the branch selected at sign-in."
       : role === "manager"
         ? "Manager access: Use the POS and view reports, history, and inventory for the selected branch."
         : "Employee access: Take orders and manage pending tickets for the selected branch.";

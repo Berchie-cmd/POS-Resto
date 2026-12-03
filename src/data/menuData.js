@@ -16,9 +16,9 @@ export const menu = {
         { image: "/CRISPY LIEMPO.jpg", name: "CRISPY LIEMPO", detail: "Crispy pork belly with a savory glaze", price: 115, tag: "Guest favorite" },
     ],
     drinks: [
-        { image: "/drink-lemonade.png", name: "Fresh Lemonade", detail: "Freshly squeezed and served chilled", price: 15, tag: "Refreshing" },
-        { image: "/drink-coffee.png", name: "Iced Coffee", detail: "Smooth coffee served over ice", price: 30, tag: "Popular" },
-        { image: "/drink-cup.png", name: "Fruit Cooler", detail: "A bright, fruity drink served cold", price: 30, tag: "Chilled" },
+        { image: "/coke.jpg", name: "Coke", detail: "Ice-cold Coca-Cola", price: 30, tag: "Cold drink" },
+        { image: "/sprite.jpg", name: "Sprite", detail: "Ice-cold Sprite soda", price: 30, tag: "Cold drink" },
+        { image: "/mountain_dew.jpg", name: "Mountain Dew", detail: "Ice-cold Mountain Dew", price: 30, tag: "Cold drink" },
     ],
     desserts: [
         { image: "/BUTTERED CORN.jpg", name: "BUTTERED CORN", detail: "Buttered corn on the cob with a hint of salt and pepper", price: 80, tag: "Sweet pick" },

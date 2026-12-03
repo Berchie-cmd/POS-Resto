@@ -190,7 +190,9 @@ function Navbar({ darkMode, toggleDark, activePage, onNavigate, onLogout }) {
                                     >
                                         {linkIcons[label]}
                                     </svg>
-                                    <span className="flex-1">{label}</span>
+                                    <span className="flex-1">
+                                        {{ FEATURES: "Features", FOODS: "Foods", DRINKS: "Drinks", DESERTS: "For Sharing", CHECKOUT: "Checkout", PENDING: "Pending" }[label]}
+                                    </span>
                                 </button>
                             </li>
                         );

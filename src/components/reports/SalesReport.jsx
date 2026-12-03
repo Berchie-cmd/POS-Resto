@@ -54,6 +54,7 @@ function SummaryCard({ label, value, detail }) {
 
 export default function SalesReport({
   orders,
+  menu,
   branches,
   activeBranchId,
   canViewAllBranches,
@@ -120,18 +121,32 @@ export default function SalesReport({
     totals[method] = (totals[method] || 0) + getOrderTotal(order);
     return totals;
   }, {});
+  const itemCategoryByName = new Map(
+    Object.entries(menu).flatMap(([category, items]) =>
+      items.map((item) => [item.name, category]),
+    ),
+  );
   const itemTotals = reportOrders.reduce((totals, order) => {
     order.items.forEach((item) => {
-      const current = totals[item.name] || { quantity: 0, salesCents: 0 };
+      const category = item.category || itemCategoryByName.get(item.name);
+      if (!category) return;
+      const current = totals[category]?.[item.name] || { quantity: 0, salesCents: 0 };
       current.quantity += item.quantity;
       current.salesCents += Math.round(item.price * 100) * item.quantity;
-      totals[item.name] = current;
+      totals[category] = { ...totals[category], [item.name]: current };
     });
     return totals;
   }, {});
-  const bestSellers = Object.entries(itemTotals)
-    .sort(([, first], [, second]) => second.quantity - first.quantity)
-    .slice(0, 5);
+  const bestSellersByCategory = [
+    ["foods", "Foods"],
+    ["drinks", "Drinks"],
+    ["desserts", "For Sharing"],
+  ].map(([category, label]) => [
+    label,
+    Object.entries(itemTotals[category] || {})
+      .sort(([, first], [, second]) => second.quantity - first.quantity)
+      .slice(0, 5),
+  ]);
   const dailyTotals = reportOrders.reduce((totals, order) => {
     const day = getDateKey(getOrderDate(order));
     totals[day] = (totals[day] || 0) + getOrderTotal(order);
@@ -265,32 +280,39 @@ export default function SalesReport({
                 </ul>
               </article>
 
-              <article className="rounded-lg border border-[#BFC9BF] bg-white p-5 dark:border-[#3F4942] dark:bg-[#181D19]">
-                <h2 className="text-lg font-bold">Best-selling items</h2>
-                {bestSellers.length === 0 ? (
-                  <p className="mt-4 text-sm text-[#6F7A71] dark:text-[#BFC9BF]">
-                    No item sales for this period.
-                  </p>
-                ) : (
-                  <ol className="mt-4 divide-y divide-[#E6E9E3] dark:divide-[#3F4942]">
-                    {bestSellers.map(([name, item], index) => (
-                      <li key={name} className="flex items-center justify-between gap-4 py-3 text-sm">
-                        <span className="min-w-0">
-                          <span className="mr-2 text-xs font-semibold text-[#6F7A71] dark:text-[#BFC9BF]">
-                            {index + 1}.
-                          </span>
-                          {name}
-                        </span>
-                        <span className="shrink-0 text-right">
-                          <span className="block font-semibold">{item.quantity} sold</span>
-                          <span className="text-xs text-[#6F7A71] dark:text-[#BFC9BF]">
-                            {money.format(item.salesCents / 100)}
-                          </span>
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                )}
+              <article className="rounded-lg border border-[#BFC9BF] bg-white p-5 dark:border-[#3F4942] dark:bg-[#181D19] lg:col-span-2">
+                <h2 className="text-lg font-bold">Best-selling items by category</h2>
+                <div className="mt-4 grid divide-y divide-[#BFC9BF] dark:divide-[#3F4942] md:grid-cols-3 md:divide-x md:divide-y-0">
+                  {bestSellersByCategory.map(([category, bestSellers]) => (
+                    <section key={category} className="py-4 first:pt-0 last:pb-0 md:px-4 md:py-0 md:first:pl-0 md:last:pr-0">
+                      <h3 className="font-semibold">{category}</h3>
+                      {bestSellers.length === 0 ? (
+                        <p className="mt-3 text-sm text-[#6F7A71] dark:text-[#BFC9BF]">
+                          No item sales for this period.
+                        </p>
+                      ) : (
+                        <ol className="mt-2 divide-y divide-[#E6E9E3] dark:divide-[#3F4942]">
+                          {bestSellers.map(([name, item], index) => (
+                            <li key={name} className="flex items-center justify-between gap-3 py-3 text-sm">
+                              <span className="min-w-0">
+                                <span className="mr-2 text-xs font-semibold text-[#6F7A71] dark:text-[#BFC9BF]">
+                                  {index + 1}.
+                                </span>
+                                {name}
+                              </span>
+                              <span className="shrink-0 text-right">
+                                <span className="block font-semibold">{item.quantity} sold</span>
+                                <span className="text-xs text-[#6F7A71] dark:text-[#BFC9BF]">
+                                  {money.format(item.salesCents / 100)}
+                                </span>
+                              </span>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                    </section>
+                  ))}
+                </div>
               </article>
 
               <article className="rounded-lg border border-[#BFC9BF] bg-white p-5 dark:border-[#3F4942] lg:col-span-2 dark:bg-[#181D19]">
