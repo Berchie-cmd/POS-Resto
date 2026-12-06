@@ -27,7 +27,7 @@ export default function PendingOrders({ orders, onResume, onDelete }) {
                                     {order.items.map((item) => (
                                         <li key={item.name} className="flex justify-between gap-4">
                                             <span>{item.name} × {item.quantity}</span>
-                                            <span>{money.format((Math.round(item.price * 100) * item.quantity) / 100)}</span>
+                                            <span>{money.format((item.price * item.quantity) / 100)}</span>
                                         </li>
                                     ))}
                                 </ul>

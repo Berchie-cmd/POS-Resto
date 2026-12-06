@@ -165,7 +165,7 @@ export default function DashboardCatalog({ activePage, menu, inventory, recipes,
             </div>
             <footer className="flex items-center justify-between px-4 pb-4 pt-3">
               <div>
-                <span className="block font-mono text-sm font-semibold text-[#005230] dark:text-[#8AD7A7]">{money.format(item.price)}</span>
+                <span className="block font-mono text-sm font-semibold text-[#005230] dark:text-[#8AD7A7]">{money.format(item.price / 100)}</span>
                 <span className={`mt-1 block text-xs font-semibold ${isOutOfStock ? "text-[#BA1A1A] dark:text-[#FFB4AB]" : maxServings <= 5 ? "text-[#8A5A00] dark:text-[#FFE08A]" : "text-[#496552] dark:text-[#AFCEB7]"}`}>
                   {isOutOfStock ? "Out of stock" : `${maxServings} more servings`}
                 </span>

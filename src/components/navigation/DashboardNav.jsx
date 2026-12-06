@@ -131,7 +131,7 @@ export default function DashboardNav({
 
             <p className="mb-1 mt-4 px-3 text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">Operations</p>
             {navItems.slice(4).filter(([page]) =>
-              (page !== "INVENTORY" && page !== "REPORTS" && page !== "MENU-MANAGEMENT") ||
+              (page !== "INVENTORY" && page !== "MENU-MANAGEMENT") ||
               operatorRole === "owner"
             ).map(([page, label, icon]) => {
               const NavIcon = navIcons[icon];
@@ -158,21 +158,19 @@ export default function DashboardNav({
         <div className="space-y-2 border-t border-[#BFC9BF] pt-4 dark:border-[#3F4942]">
           {settingsOpen && (
             <div className="space-y-1 rounded-lg bg-[#EBEFE9] p-2 dark:bg-[#1C211D]">
-              {operatorRole === "owner" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigate("HISTORY");
-                    setSettingsOpen(false);
-                  }}
-                  className="min-h-10 w-full rounded-lg px-3 text-left text-sm font-semibold hover:bg-[#E6E9E3] dark:hover:bg-[#272B27]"
-                >
-                  <span className="flex items-center gap-3">
-                    <History aria-hidden="true" size={18} strokeWidth={2} />
-                    <span>Order History</span>
-                  </span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  navigate("HISTORY");
+                  setSettingsOpen(false);
+                }}
+                className="min-h-10 w-full rounded-lg px-3 text-left text-sm font-semibold hover:bg-[#E6E9E3] dark:hover:bg-[#272B27]"
+              >
+                <span className="flex items-center gap-3">
+                  <History aria-hidden="true" size={18} strokeWidth={2} />
+                  <span>Order History</span>
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={toggleDark}

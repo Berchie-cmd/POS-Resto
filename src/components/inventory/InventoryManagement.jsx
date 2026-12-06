@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { money } from "../../utils/money";
-import { ingredientCategories } from "../../data/inventoryData";
+import { pesosToCents } from "../../lib/mappers";
 
-export default function InventoryManagement({ ingredients, inventory, branchName, onSetStock, onAddIngredient }) {
+export default function InventoryManagement({ ingredients, categories, inventory, branchName, onSetStock, onAddIngredient }) {
   const [drafts, setDrafts] = useState({});
   const [name, setName] = useState("");
   const [unit, setUnit] = useState("kg");
   const [costPerUnit, setCostPerUnit] = useState("");
-  const [category, setCategory] = useState("Others");
+  const [category, setCategory] = useState(categories[0] || "");
 
   function saveStock(event, ingredient) {
     event.preventDefault();
@@ -16,13 +16,14 @@ export default function InventoryManagement({ ingredients, inventory, branchName
     onSetStock(ingredient.id, Math.round(quantity * 1e6) / 1e6);
   }
 
-  function addNewIngredient(event) {
+  async function addNewIngredient(event) {
     event.preventDefault();
     const parsedCost = Number(costPerUnit);
     if (!name.trim() || !unit.trim() || !Number.isFinite(parsedCost) || parsedCost < 0) return;
     const normalizedName = name.trim();
     const id = `${normalizedName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${Date.now()}`;
-    onAddIngredient({ id, name: normalizedName, unit: unit.trim(), costPerUnit: Math.round(parsedCost * 100), category });
+    const saved = await onAddIngredient({ id, name: normalizedName, unit: unit.trim(), costPerUnit: pesosToCents(parsedCost), category });
+    if (!saved) return;
     setName("");
     setUnit("kg");
     setCostPerUnit("");
@@ -55,7 +56,7 @@ export default function InventoryManagement({ ingredients, inventory, branchName
           <label className="text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
             Category
             <select value={category} onChange={(event) => setCategory(event.target.value)} required className="mt-1 min-h-10 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm dark:border-[#3F4942] dark:bg-[#101411]">
-              {ingredientCategories.map((ingredientCategory) => <option key={ingredientCategory} value={ingredientCategory}>{ingredientCategory}</option>)}
+              {categories.map((ingredientCategory) => <option key={ingredientCategory} value={ingredientCategory}>{ingredientCategory}</option>)}
             </select>
           </label>
           <button type="submit" className="self-end min-h-10 rounded-lg bg-[#005230] px-4 text-sm font-semibold text-white dark:bg-[#8AD7A7] dark:text-[#003920]">
@@ -65,7 +66,7 @@ export default function InventoryManagement({ ingredients, inventory, branchName
       </form>
 
       <section className="flex flex-col gap-6">
-        {ingredientCategories.map((ingredientCategory) => {
+        {categories.map((ingredientCategory) => {
           const categoryIngredients = ingredients.filter((ingredient) => ingredient.category === ingredientCategory);
           if (categoryIngredients.length === 0) return null;
           return (

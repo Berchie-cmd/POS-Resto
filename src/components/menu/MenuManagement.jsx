@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { money } from "../../utils/money";
+import { pesosToCents } from "../../lib/mappers";
 
 const categories = [
   ["foods", "Foods"],
@@ -61,6 +62,7 @@ export default function MenuManagement({ menu, ingredients, recipes, onSave, onS
   const [imageProcessing, setImageProcessing] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [recipeRows, setRecipeRows] = useState([{ ingredientId: "", quantityNeeded: "" }]);
+  const [isSaving, setIsSaving] = useState(false);
 
   async function handleImageChange(event) {
     const file = event.target.files?.[0];
@@ -78,7 +80,7 @@ export default function MenuManagement({ menu, ingredients, recipes, onSave, onS
     }
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     const parsedRecipe = recipeRows.map((row) => ({
@@ -87,20 +89,28 @@ export default function MenuManagement({ menu, ingredients, recipes, onSave, onS
     }));
     if (!parsedRecipe.length || parsedRecipe.some((row) => !row.ingredientId || !Number.isFinite(row.quantityNeeded) || row.quantityNeeded <= 0)) return;
 
-    if (editingItem) {
-      onSaveRecipe(editingItem.name, parsedRecipe);
-      setEditingItem(null);
-    } else {
-      const parsedPrice = Number(price);
-      if (!name.trim() || !Number.isFinite(parsedPrice) || parsedPrice < 0) return;
-      onSave(category, {
-        name: name.trim().toUpperCase(),
-        detail: detail.trim() || "Menu item",
-        price: parsedPrice,
-        image: image || "/drink-cup.png",
-        tag: "Menu item",
-      }, parsedRecipe);
+    const parsedPrice = Number(price);
+    if (!editingItem && (!name.trim() || !Number.isFinite(parsedPrice) || parsedPrice < 0)) return;
+
+    setIsSaving(true);
+    let saved;
+    try {
+      if (editingItem) {
+        saved = await onSaveRecipe(editingItem.name, parsedRecipe);
+      } else {
+        saved = await onSave(category, {
+          name: name.trim().toUpperCase(),
+          detail: detail.trim() || "Menu item",
+          price: pesosToCents(parsedPrice),
+          image: image || "/drink-cup.png",
+          tag: "Menu item",
+        }, parsedRecipe);
+      }
+    } finally {
+      setIsSaving(false);
     }
+    if (!saved) return;
+    if (editingItem) setEditingItem(null);
 
     setName("");
     setDetail("");
@@ -176,7 +186,7 @@ export default function MenuManagement({ menu, ingredients, recipes, onSave, onS
                   </label>
                   <label className="text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
                     Quantity needed {selectedIngredient ? `(${selectedIngredient.unit})` : ""}
-                    <input type="number" min="0.000001" step="0.001" required value={row.quantityNeeded} onChange={(event) => setRecipeRows((current) => current.map((entry, rowIndex) => rowIndex === index ? { ...entry, quantityNeeded: event.target.value } : entry))} className="mt-1 min-h-10 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm dark:border-[#3F4942] dark:bg-[#101411]" />
+                    <input type="number" min="0.001" step="0.001" required value={row.quantityNeeded} onChange={(event) => setRecipeRows((current) => current.map((entry, rowIndex) => rowIndex === index ? { ...entry, quantityNeeded: event.target.value } : entry))} className="mt-1 min-h-10 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm dark:border-[#3F4942] dark:bg-[#101411]" />
                   </label>
                   <button type="button" aria-label="Remove recipe row" onClick={() => setRecipeRows((current) => current.filter((_, rowIndex) => rowIndex !== index))} className="grid h-10 w-10 place-items-center rounded-lg text-[#BA1A1A] hover:bg-[#FFDAD6]/60 dark:text-[#FFB4AB] dark:hover:bg-[#93000A]/30">
                     <Trash2 aria-hidden="true" size={17} />
@@ -194,8 +204,8 @@ export default function MenuManagement({ menu, ingredients, recipes, onSave, onS
         {image && (
           <img src={image} alt="Uploaded menu item preview" className="mt-3 h-20 w-20 rounded-lg object-cover" />
         )}
-        <button type="submit" disabled={imageProcessing || ingredients.length === 0} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#005230] px-4 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60 dark:bg-[#8AD7A7] dark:text-[#003920]">
-          <Plus aria-hidden="true" size={18} /> {imageProcessing ? "Processing image..." : editingItem ? "Save Recipe" : "Add Item"}
+        <button type="submit" disabled={imageProcessing || isSaving || ingredients.length === 0} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#005230] px-4 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60 dark:bg-[#8AD7A7] dark:text-[#003920]">
+          <Plus aria-hidden="true" size={18} /> {imageProcessing ? "Processing image..." : isSaving ? "Saving..." : editingItem ? "Save Recipe" : "Add Item"}
         </button>
         {editingItem && <button type="button" onClick={() => { setEditingItem(null); setRecipeRows([{ ingredientId: "", quantityNeeded: "" }]); }} className="ml-2 min-h-10 rounded-lg border border-[#BFC9BF] px-4 text-sm font-semibold dark:border-[#3F4942]">Cancel</button>}
       </form>
@@ -221,7 +231,7 @@ export default function MenuManagement({ menu, ingredients, recipes, onSave, onS
                     </button>
                   </div>
                   <div className="border-t border-[#BFC9BF] px-4 py-3 font-mono text-sm font-semibold text-[#005230] dark:border-[#3F4942] dark:text-[#8AD7A7]">
-                    {money.format(item.price)}
+                    {money.format(item.price / 100)}
                   </div>
                   <div className="flex items-center justify-between border-t border-[#BFC9BF] px-4 py-3 dark:border-[#3F4942]">
                     <span className="text-xs text-[#496552] dark:text-[#AFCEB7]">{recipes.filter((row) => row.menuItemName === item.name).length} recipe ingredients</span>

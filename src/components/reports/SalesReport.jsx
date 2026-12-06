@@ -132,7 +132,7 @@ export default function SalesReport({
       if (!category) return;
       const current = totals[category]?.[item.name] || { quantity: 0, salesCents: 0 };
       current.quantity += item.quantity;
-      current.salesCents += Math.round(item.price * 100) * item.quantity;
+      current.salesCents += item.price * item.quantity;
       totals[category] = { ...totals[category], [item.name]: current };
     });
     return totals;

@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { branches, defaultBranchId } from "../../data/branches";
+import { loginEmployee } from "../../lib/auth";
 
 function LoginForm({ onLogin, darkMode = false, toggleDark }) {
   const [role, setRole] = useState("employee");
   const [branchId, setBranchId] = useState(defaultBranchId);
   const [showPassword, setShowPassword] = useState(false);
   const [validationMessage, setValidationMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const username = String(formData.get("username") || "").trim();
@@ -25,13 +27,22 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
     }
 
     setValidationMessage("");
-    onLogin({ role, username, branchId });
+    setIsLoading(true);
+    try {
+      const branchName = branches.find((branch) => branch.id === branchId)?.name;
+      const { employeeId, branchDbId } = await loginEmployee({ username, email, role, branchName });
+      onLogin({ role, username, branchId, employeeId, branchDbId });
+    } catch {
+      setValidationMessage("Could not connect to the database");
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   const roleHint =
     role === "owner"
       ? "Owner access: View reports and history across both branches. POS and inventory use the branch selected at sign-in."
-      : "Employee access: Take orders and manage pending tickets for the selected branch.";
+      : "Employee access: Take orders, manage pending tickets, and view reports and history for the selected branch.";
 
   return (
     <div className="min-h-screen bg-[#F7FAF4] text-[#181D19] transition-colors dark:bg-[#101411] dark:text-[#E0E3DE] lg:grid lg:grid-cols-12">
@@ -201,9 +212,11 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
 
             <button
               type="submit"
+              disabled={isLoading}
+              aria-busy={isLoading}
               className="mt-1 min-h-12 w-full rounded bg-[#005230] px-5 text-sm font-semibold text-white transition hover:bg-[#1B6B44] active:scale-[.99] dark:bg-[#8AD7A7] dark:text-[#003920]"
             >
-              Sign In as {role === "owner" ? "Owner" : "Employee"}
+              {isLoading ? "Signing In..." : `Sign In as ${role === "owner" ? "Owner" : "Employee"}`}
             </button>
           </form>
         </section>

@@ -7,7 +7,9 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
     const [confirmation, setConfirmation] = useState(null);
     const [has20PercentOrderDiscount, setHas20PercentOrderDiscount] = useState(false);
     const [hasPwdSeniorDiscount, setHasPwdSeniorDiscount] = useState(false);
-    const subtotalCents = cart.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isSavingPending, setIsSavingPending] = useState(false);
+    const subtotalCents = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const qualifiesFor20PercentOrderDiscount = subtotalCents >= 30000;
     const orderDiscountCents = has20PercentOrderDiscount && qualifiesFor20PercentOrderDiscount
         ? Math.round(subtotalCents * 20 / 100)
@@ -23,7 +25,7 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
         if (!cart.length) setHasPwdSeniorDiscount(false);
     }, [cart.length, qualifiesFor20PercentOrderDiscount]);
 
-    function handleSubmit(event) {
+    async function handleSubmit(event) {
         event.preventDefault();
         if (!cart.length) return;
 
@@ -39,13 +41,32 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
             discountCents,
             totalCents,
             paymentMethod,
+            orderDiscount: has20PercentOrderDiscount && qualifiesFor20PercentOrderDiscount,
+            pwdSeniorDiscount: hasPwdSeniorDiscount,
+            amountPaidCents: totalCents,
             operatorRole,
             branchId,
             branchName,
         };
 
-        if (onComplete(completedOrder)) {
-            setConfirmation(completedOrder);
+        setIsSubmitting(true);
+        try {
+            const savedOrder = await onComplete(completedOrder);
+            if (savedOrder) {
+                setConfirmation(savedOrder);
+            }
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
+
+    async function handleSavePending() {
+        if (!cart.length || isSavingPending) return;
+        setIsSavingPending(true);
+        try {
+            await onSavePending();
+        } finally {
+            setIsSavingPending(false);
         }
     }
 
@@ -70,7 +91,7 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                                 <p className="mt-4 text-left text-sm">
                                     Order: {confirmation.orderNumber}<br />
                                     Date: {confirmation.completedAt}<br />
-                                    Served by: {confirmation.operatorRole.charAt(0).toUpperCase() + confirmation.operatorRole.slice(1)}<br />
+                                    Served by: {confirmation.operatorRole ? confirmation.operatorRole.charAt(0).toUpperCase() + confirmation.operatorRole.slice(1) : "Staff"}<br />
                                     Branch: {confirmation.branchName}
                                 </p>
                             </div>
@@ -78,8 +99,8 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                             <ul className="space-y-3">
                                 {confirmation.items.map((item) => (
                                     <li key={item.name} className="flex justify-between gap-4 text-sm">
-                                        <span>{item.name} × {item.quantity}<span className="block text-gray-600">{money.format(item.price)} each</span></span>
-                                        <span className="shrink-0 font-semibold">{money.format((Math.round(item.price * 100) * item.quantity) / 100)}</span>
+                                        <span>{item.name} × {item.quantity}<span className="block text-gray-600">{money.format(item.price / 100)} each</span></span>
+                                        <span className="shrink-0 font-semibold">{money.format((item.price * item.quantity) / 100)}</span>
                                     </li>
                                 ))}
                             </ul>
@@ -131,7 +152,7 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                                                 <img src={item.image} alt="" aria-hidden="true" className="h-14 w-14 shrink-0 rounded-md object-cover" />
                                                 <div className="min-w-0">
                                                     <p className="truncate text-base font-semibold">{item.name}</p>
-                                                    <p className="text-xs text-[#6F7A71] dark:text-[#BFC9BF]">{item.category || "Menu"} • {money.format(item.price)} each</p>
+                                                    <p className="text-xs text-[#6F7A71] dark:text-[#BFC9BF]">{item.category || "Menu"} • {money.format(item.price / 100)} each</p>
                                                 </div>
                                                 <div className="col-span-2 grid grid-cols-[96px_minmax(64px,1fr)_32px] items-center gap-2 sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:flex sm:w-auto sm:items-center sm:gap-4">
                                                     <div className="flex items-center gap-1">
@@ -139,7 +160,7 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                                                         <span className="w-6 text-center font-mono text-sm tabular-nums">{item.quantity}</span>
                                                         <button type="button" aria-label={`Increase ${item.name} quantity`} aria-disabled={!canIncreaseQuantity(item.name)} title={!canIncreaseQuantity(item.name) ? "Not enough ingredient stock" : "Increase quantity"} onClick={() => onQuantityChange(item.name, 1)} className={`grid h-8 w-8 place-items-center rounded-md bg-[#E6E9E3] text-lg font-semibold dark:bg-[#272B27] ${!canIncreaseQuantity(item.name) ? "cursor-not-allowed opacity-40" : ""}`}>+</button>
                                                     </div>
-                                                    <span className="w-20 text-right font-mono text-sm font-semibold tabular-nums text-[#005230] dark:text-[#8AD7A7]">{money.format((Math.round(item.price * 100) * item.quantity) / 100)}</span>
+                                                    <span className="w-20 text-right font-mono text-sm font-semibold tabular-nums text-[#005230] dark:text-[#8AD7A7]">{money.format((item.price * item.quantity) / 100)}</span>
                                                     <button type="button" aria-label={`Remove ${item.name} from order`} onClick={() => onRemove(item.name)} className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-[#BA1A1A] hover:bg-[#FFDAD6]/60 dark:text-[#FFB4AB] dark:hover:bg-[#93000A]/30">
                                                         <Trash2 aria-hidden="true" size={18} strokeWidth={2} />
                                                     </button>
@@ -187,8 +208,8 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                                 </div>
 
                                 <div className="flex flex-col gap-2">
-                                    <button type="submit" disabled={cart.length === 0} className="min-h-12 w-full rounded-lg bg-[#005230] px-5 py-3 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#8AD7A7] dark:text-[#003920]">Complete Payment · {{ cash: "Cash", card: "Card", "e-wallet": "E-Wallet" }[paymentMethod]}</button>
-                                    <button type="button" disabled={cart.length === 0} onClick={onSavePending} className="min-h-11 w-full rounded-lg bg-[#C8E7D0] px-5 py-3 text-base font-semibold text-[#1B3626] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#314D3B] dark:text-[#CBEAD2]">Mark as Pending</button>
+                                    <button type="submit" disabled={cart.length === 0 || isSubmitting} aria-busy={isSubmitting} className="min-h-12 w-full rounded-lg bg-[#005230] px-5 py-3 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#8AD7A7] dark:text-[#003920]">{isSubmitting ? "Processing..." : `Complete Payment · ${{ cash: "Cash", card: "Card", "e-wallet": "E-Wallet" }[paymentMethod]}`}</button>
+                                    <button type="button" disabled={cart.length === 0 || isSavingPending || isSubmitting} onClick={handleSavePending} className="min-h-11 w-full rounded-lg bg-[#C8E7D0] px-5 py-3 text-base font-semibold text-[#1B3626] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#314D3B] dark:text-[#CBEAD2]">{isSavingPending ? "Saving..." : "Mark as Pending"}</button>
                                 </div>
                             </section>
                         </form>
