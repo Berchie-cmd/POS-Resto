@@ -131,7 +131,7 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                                 </button>
                                 <div>
                                     <h1 className="text-[28px] font-bold leading-[34px] text-[#181D19] dark:text-[#E0E3DE]">Current Order</h1>
-                                    <p className="font-mono text-xs text-[#005230] dark:text-[#8AD7A7]">#ORD-1042 • {orderType}</p>
+                                    <p className="font-mono text-xs text-[#005230] dark:text-[#8AD7A7]">Order type: {orderType}</p>
                                 </div>
                             </div>
                             <button type="button" onClick={onClear} disabled={cart.length === 0} className="self-end rounded-lg border border-[#BFC9BF] px-4 py-2 text-sm font-semibold text-[#BA1A1A] hover:bg-[#FFDAD6]/40 disabled:cursor-not-allowed disabled:opacity-40 sm:self-auto dark:border-[#3F4942] dark:text-[#FFB4AB]">Clear Order</button>
@@ -179,7 +179,6 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                                     <div className="flex justify-between text-sm text-[#6F7A71] dark:text-[#BFC9BF]"><span>Subtotal</span><span className="font-mono tabular-nums text-[#181D19] dark:text-[#E0E3DE]">{money.format(subtotalCents / 100)}</span></div>
                                     {orderDiscountCents > 0 && <div className="flex justify-between text-sm text-[#1B6B44] dark:text-[#8AD7A7]"><span>20% Order Discount</span><span className="font-mono tabular-nums">−{money.format(orderDiscountCents / 100)}</span></div>}
                                     {pwdSeniorDiscountCents > 0 && <div className="flex justify-between text-sm text-[#1B6B44] dark:text-[#8AD7A7]"><span>10% PWD/Senior Discount</span><span className="font-mono tabular-nums">−{money.format(pwdSeniorDiscountCents / 100)}</span></div>}
-                                    <div className="flex justify-between text-sm text-[#6F7A71] dark:text-[#BFC9BF]"><span>Service Charge (0%)</span><span className="font-mono tabular-nums">₱0.00</span></div>
                                     <div className="mt-2 flex justify-between border-t border-[#BFC9BF] pt-3 text-xl font-bold dark:border-[#3F4942]"><span>Total Due</span><span className="font-mono tabular-nums text-[#005230] dark:text-[#8AD7A7]">{money.format(totalCents / 100)}</span></div>
                                 </div>
 
