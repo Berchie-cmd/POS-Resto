@@ -8,6 +8,14 @@ export function pesosToCents(amount) {
   return Math.round(Number(amount) * 100);
 }
 
+export function normalizeOrderType(orderType) {
+  return orderType === "Takeout" ? "Takeout" : "Dine-in";
+}
+
+export function orderTypeId(orderType) {
+  return normalizeOrderType(orderType) === "Takeout" ? 2 : 1;
+}
+
 export function centsToPesos(amount) {
   return Number(amount) / 100;
 }
@@ -59,7 +67,7 @@ export function toCompleteOrderRpcParams({
   };
 }
 
-export function mapCompletedOrderResult(result, { items, paymentMethod, operatorRole, branchId, branchName }) {
+export function mapCompletedOrderResult(result, { items, paymentMethod, operatorRole, branchId, branchName, orderType }) {
   const completedAt = new Date();
   return {
     orderNumber: result.order_number,
@@ -77,6 +85,7 @@ export function mapCompletedOrderResult(result, { items, paymentMethod, operator
     operatorRole,
     branchId,
     branchName,
+    orderType: normalizeOrderType(orderType),
   };
 }
 
@@ -90,6 +99,7 @@ export function mapPendingOrderRows(rows, branchDbIds, menu, branchList) {
     orderNumber: row.order_number,
     createdAt: new Date(row.order_date).toLocaleString(),
     branchId: branchIdByDatabaseId.get(String(row.branch_id)),
+    orderType: Number(row.order_type_id) === 2 ? "Takeout" : "Dine-in",
     items: getRelationRows(row.order_items).map((item) => {
       const menuItem = menuByName.get(item.item_name);
       return {
@@ -135,6 +145,7 @@ export function mapOrderHistoryRows(rows, branchDbIds, branchList) {
       paymentMethod: payment?.payment_method || "",
       branchId,
       branchName: branchNameById.get(branchId) || "Branch",
+      orderType: Number(row.order_type_id) === 2 ? "Takeout" : "Dine-in",
     };
   });
 }

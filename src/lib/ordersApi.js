@@ -3,6 +3,7 @@ import {
   mapCompletedOrderResult,
   mapOrderHistoryRows,
   mapPendingOrderRows,
+  orderTypeId,
   toCompleteOrderRpcParams,
 } from "./mappers";
 
@@ -21,17 +22,35 @@ export async function completeOrder(order) {
     toCompleteOrderRpcParams(order),
   );
   const savedOrder = requireData(result, "Payment was not completed.");
+  const updateResult = await getSupabaseClient()
+    .from("orders")
+    .update({ order_type_id: orderTypeId(order.orderType) })
+    .eq("order_number", savedOrder.order_number)
+    .select("order_id");
+  requireData(updateResult, "Payment completed, but the order type could not be saved.");
   return mapCompletedOrderResult(savedOrder, order);
 }
 
-export async function savePendingOrder({ branchDbId, employeeId, items, pendingOrderId }) {
+export async function savePendingOrder({ branchDbId, employeeId, items, pendingOrderId, orderType }) {
   const result = await getSupabaseClient().rpc("save_pending_order", {
     p_branch_id: branchDbId,
     p_employee_id: employeeId,
     p_items: items.map(({ name, quantity }) => ({ name, quantity })),
     ...(pendingOrderId == null ? {} : { p_pending_order_id: pendingOrderId }),
   });
-  return requireData(result, "Pending order could not be saved.");
+  const savedOrder = requireData(result, "Pending order could not be saved.");
+  const savedOrderRow = Array.isArray(savedOrder) ? savedOrder[0] : savedOrder;
+  const savedOrderId = typeof savedOrderRow === "object"
+    ? (savedOrderRow?.order_id ?? savedOrderRow?.pending_order_id ?? savedOrderRow?.id ?? pendingOrderId)
+    : savedOrderRow;
+  if (savedOrderId == null) throw new Error("Pending order could not be identified.");
+  const updateResult = await getSupabaseClient()
+    .from("orders")
+    .update({ order_type_id: orderTypeId(orderType) })
+    .eq("order_id", savedOrderId)
+    .select("order_id");
+  requireData(updateResult, "Pending order could not be saved.");
+  return savedOrder;
 }
 
 export async function loadPendingOrders(branchDbIds, menu, branchList) {
@@ -40,7 +59,7 @@ export async function loadPendingOrders(branchDbIds, menu, branchList) {
 
   const result = await getSupabaseClient()
     .from("orders")
-    .select("order_id, order_number, order_date, subtotal, branch_id, order_items(item_name, quantity, unit_price)")
+    .select("order_id, order_number, order_date, subtotal, branch_id, order_type_id, order_items(item_name, quantity, unit_price)")
     .eq("order_status", "pending")
     .in("branch_id", allowedBranchIds)
     .order("order_date", { ascending: false });
@@ -58,7 +77,7 @@ export async function loadOrderHistory(branchDbIds, branchList) {
 
   const result = await getSupabaseClient()
     .from("orders")
-    .select("order_id, order_number, order_date, subtotal, discount, total_amount, branch_id, order_items(item_name, quantity, unit_price, subtotal, menu_item_id), payments(payment_method, amount_paid, change_amount), order_discounts(discount_amount, discounts(discount_name))")
+    .select("order_id, order_number, order_date, subtotal, discount, total_amount, branch_id, order_type_id, order_items(item_name, quantity, unit_price, subtotal, menu_item_id), payments(payment_method, amount_paid, change_amount), order_discounts(discount_amount, discounts(discount_name))")
     .eq("order_status", "completed")
     .in("branch_id", allowedBranchIds)
     .order("order_date", { ascending: false })

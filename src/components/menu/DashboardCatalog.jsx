@@ -49,9 +49,8 @@ const posFeatures = [
   },
 ];
 
-export default function DashboardCatalog({ activePage, menu, inventory, recipes, cart, cartCount, onAdd, onCheckout }) {
+export default function DashboardCatalog({ activePage, menu, inventory, recipes, cart, cartCount, orderType, onOrderTypeChange, onAdd, onCheckout }) {
   const [search, setSearch] = useState("");
-  const [orderType, setOrderType] = useState("Dine-in");
 
   const items = useMemo(() => {
     const source =
@@ -103,7 +102,7 @@ export default function DashboardCatalog({ activePage, menu, inventory, recipes,
                   <button
                     key={type}
                     type="button"
-                    onClick={() => setOrderType(type)}
+                    onClick={() => onOrderTypeChange(type)}
                     className={`min-h-8 rounded-full px-3 text-sm font-semibold ${orderType === type ? "bg-[#005230] text-white dark:bg-[#8AD7A7] dark:text-[#003920]" : "text-[#496552] dark:text-[#AFCEB7]"}`}
                   >
                     {type}

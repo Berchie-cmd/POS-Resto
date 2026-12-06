@@ -51,6 +51,7 @@ function App() {
   const canManageInventory = operatorRole === "owner";
   const [cart, setCart] = useState([]);
   const [cartNotice, setCartNotice] = useState("");
+  const [orderType, setOrderType] = useState("Dine-in");
   const [inventoryByBranch, setInventoryByBranch] = useState({});
   const inventory = inventoryByBranch[activeBranchId] || {};
   const [editingPendingId, setEditingPendingId] = useState(null);
@@ -453,6 +454,7 @@ function App() {
               operatorRole={operatorRole}
               branchId={activeBranchId}
               branchName={activeBranch.name}
+              orderType={orderType}
               canIncreaseQuantity={(itemName) => getMaxServings(itemName, inventory, cart, recipesData) > 0}
               onQuantityChange={changeQuantity}
               onRemove={(itemName) =>
@@ -494,6 +496,7 @@ function App() {
                     pwdSeniorDiscount: completedOrder.pwdSeniorDiscount,
                     pendingOrderId: editingPendingId,
                     amountPaidCents: completedOrder.amountPaidCents,
+                    orderType: completedOrder.orderType,
                     branchId: activeBranchId,
                     branchName: activeBranch.name,
                   });
@@ -526,6 +529,7 @@ function App() {
                     employeeId: operatorEmployeeId,
                     items: cart,
                     pendingOrderId: editingPendingId,
+                    orderType,
                   });
                   setCart([]);
                   setEditingPendingId(null);
@@ -549,6 +553,7 @@ function App() {
                 orders={visiblePendingOrders}
                 onResume={(order) => {
                   setCart(order.items);
+                  setOrderType(order.orderType || "Dine-in");
                   setEditingPendingId(order.id);
                   navigateTo("CHECKOUT");
                 }}
@@ -626,6 +631,8 @@ function App() {
               recipes={recipesData}
               cart={cart}
               cartCount={cartItemCount}
+              orderType={orderType}
+              onOrderTypeChange={setOrderType}
               onAdd={addToCart}
               onCheckout={openCheckout}
             />

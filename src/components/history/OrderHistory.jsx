@@ -66,6 +66,9 @@ export default function OrderHistory({
                                         <p className="text-sm font-semibold text-green-800 dark:text-green-300">
                                             {branches.find((branch) => branch.id === order.branchId)?.name || order.branchName || "Branch"}
                                         </p>
+                                        <span className="mt-2 inline-flex rounded-full bg-[#E6E9E3] px-2.5 py-1 text-xs font-bold text-[#496552] dark:bg-[#272B27] dark:text-[#AFCEB7]">
+                                            {order.orderType || "Dine-in"}
+                                        </span>
                                     </div>
                                     <p className="font-bold">{money.format(order.totalCents / 100)}</p>
                                 </div>

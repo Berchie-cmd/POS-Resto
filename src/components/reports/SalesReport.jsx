@@ -121,6 +121,13 @@ export default function SalesReport({
     totals[method] = (totals[method] || 0) + getOrderTotal(order);
     return totals;
   }, {});
+  const orderTypeTotals = reportOrders.reduce((totals, order) => {
+    const orderType = order.orderType || "Dine-in";
+    totals[orderType] = totals[orderType] || { count: 0, salesCents: 0 };
+    totals[orderType].count += 1;
+    totals[orderType].salesCents += getOrderTotal(order);
+    return totals;
+  }, {});
   const itemCategoryByName = new Map(
     Object.entries(menu).flatMap(([category, items]) =>
       items.map((item) => [item.name, category]),
@@ -255,6 +262,19 @@ export default function SalesReport({
                   label={`${branch.name} sales`}
                   value={money.format(branch.salesCents / 100)}
                   detail={`${branch.orderCount} paid ${branch.orderCount === 1 ? "order" : "orders"}`}
+                />
+              ))}
+            </section>
+          )}
+
+          {reportOrders.length > 0 && (
+            <section className="mt-6 grid gap-4 sm:grid-cols-2">
+              {["Dine-in", "Takeout"].map((orderType) => (
+                <SummaryCard
+                  key={orderType}
+                  label={orderType}
+                  value={money.format((orderTypeTotals[orderType]?.salesCents || 0) / 100)}
+                  detail={`${orderTypeTotals[orderType]?.count || 0} paid ${orderTypeTotals[orderType]?.count === 1 ? "order" : "orders"}`}
                 />
               ))}
             </section>

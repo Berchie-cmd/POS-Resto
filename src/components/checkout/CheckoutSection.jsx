@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Banknote, CreditCard, Smartphone, Trash2 } from "lucide-react";
 import { money } from "../../utils/money";
 
-export default function CheckoutSection({ cart, operatorRole, branchId, branchName, canIncreaseQuantity, onQuantityChange, onRemove, onClear, onComplete, onSavePending, onBack }) {
+export default function CheckoutSection({ cart, operatorRole, branchId, branchName, orderType, canIncreaseQuantity, onQuantityChange, onRemove, onClear, onComplete, onSavePending, onBack }) {
     const [paymentMethod, setPaymentMethod] = useState("cash");
     const [confirmation, setConfirmation] = useState(null);
     const [has20PercentOrderDiscount, setHas20PercentOrderDiscount] = useState(false);
@@ -47,6 +47,7 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
             operatorRole,
             branchId,
             branchName,
+            orderType,
         };
 
         setIsSubmitting(true);
@@ -93,6 +94,7 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                                     Date: {confirmation.completedAt}<br />
                                     Served by: {confirmation.operatorRole ? confirmation.operatorRole.charAt(0).toUpperCase() + confirmation.operatorRole.slice(1) : "Staff"}<br />
                                     Branch: {confirmation.branchName}
+                                    <br />Service: {confirmation.orderType}
                                 </p>
                             </div>
                             <div className="my-5 border-t border-dashed border-gray-400" />
@@ -129,7 +131,7 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                                 </button>
                                 <div>
                                     <h1 className="text-[28px] font-bold leading-[34px] text-[#181D19] dark:text-[#E0E3DE]">Current Order</h1>
-                                    <p className="font-mono text-xs text-[#005230] dark:text-[#8AD7A7]">#ORD-1042 • Dine-in</p>
+                                    <p className="font-mono text-xs text-[#005230] dark:text-[#8AD7A7]">#ORD-1042 • {orderType}</p>
                                 </div>
                             </div>
                             <button type="button" onClick={onClear} disabled={cart.length === 0} className="self-end rounded-lg border border-[#BFC9BF] px-4 py-2 text-sm font-semibold text-[#BA1A1A] hover:bg-[#FFDAD6]/40 disabled:cursor-not-allowed disabled:opacity-40 sm:self-auto dark:border-[#3F4942] dark:text-[#FFB4AB]">Clear Order</button>
