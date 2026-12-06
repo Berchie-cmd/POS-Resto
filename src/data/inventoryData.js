@@ -28,7 +28,7 @@ export const ingredients = [
   { id: "sprite", name: "Sprite", unit: "piece", costPerUnit: 1800, category: "Drinks" },
   { id: "mountain-dew", name: "Mountain Dew", unit: "piece", costPerUnit: 1800, category: "Drinks" },
   { id: "cut-pork-chop", name: "CUT PORK CHOP", unit: "kg", costPerUnit: 24000, category: "Meats" },
-  { id: "veges", name: "VEGES", unit: "kg", costPerUnit: 11000, category: "Vegetables" },
+  { id: "veges", name: "VEGIES", unit: "kg", costPerUnit: 11000, category: "Vegetables" },
 ];
 
 // These recipe quantities are demo values; the owner can edit them for the restaurant.

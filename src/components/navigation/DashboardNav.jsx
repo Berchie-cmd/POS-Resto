@@ -52,7 +52,7 @@ export default function DashboardNav({
   cartCount = 0,
   operatorRole = "employee",
   operatorName = "",
-  branchName = "Branch 1",
+  branchName = "Apalaya",
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);

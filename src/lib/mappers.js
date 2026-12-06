@@ -170,7 +170,7 @@ export function mapIngredientRows(inventoryItems, categories) {
   const categoryById = new Map(categories.map(({ inventory_category_id, category_name }) => [inventory_category_id, category_name]));
   return inventoryItems.map((row) => ({
     id: row.inventory_item_id,
-    name: row.item_name,
+    name: row.item_name.toLowerCase() === "veges" ? "VEGIES" : row.item_name,
     unit: row.unit,
     costPerUnit: pesosToCents(row.cost_per_unit),
     category: categoryById.get(row.inventory_category_id) || "Others",
@@ -201,8 +201,14 @@ export function mapBranchStockRows(rows) {
 }
 
 export function mapBranchIds(rows) {
+  const branchIdByName = {
+    "Branch 1": "branch-1",
+    Apalaya: "branch-1",
+    "Branch 2": "branch-2",
+    Perlas: "branch-2",
+  };
   return Object.fromEntries(rows.map(({ branch_id, branch_name }) => [
-    branch_name === "Branch 1" ? "branch-1" : branch_name === "Branch 2" ? "branch-2" : branch_name,
+    branchIdByName[branch_name] || branch_name,
     branch_id,
   ]));
 }
