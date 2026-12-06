@@ -1,29 +1,31 @@
 import { useState } from "react";
+import { money } from "../../utils/money";
+import { ingredientCategories } from "../../data/inventoryData";
 
-export default function InventoryManagement({ menu, inventory, branchName, onSetStock }) {
-  const [drafts, setDrafts] = useState(() =>
-    Object.fromEntries(
-      Object.values(menu)
-        .flat()
-        .map((item) => [item.name, String(inventory[item.name] ?? 0)]),
-    ),
-  );
-  const toppingItems = [
-    { name: "CUT PORK CHOP", image: "/cutporkchop.jpg", detail: "Inventory ingredient" },
-    { name: "VEGES", image: "/veges.jpg", detail: "Inventory ingredient" },
-  ];
-  const categories = [
-    ["Foods", menu.foods ?? [], "portions"],
-    ["Drinks", menu.drinks ?? [], "portions"],
-    ["For Sharing", menu.desserts ?? [], "portions"],
-    ["Toppings", toppingItems, "kg"],
-  ];
+export default function InventoryManagement({ ingredients, inventory, branchName, onSetStock, onAddIngredient }) {
+  const [drafts, setDrafts] = useState({});
+  const [name, setName] = useState("");
+  const [unit, setUnit] = useState("kg");
+  const [costPerUnit, setCostPerUnit] = useState("");
+  const [category, setCategory] = useState("Others");
 
-  function saveStock(event, itemName, unit) {
+  function saveStock(event, ingredient) {
     event.preventDefault();
-    const quantity = Number(drafts[itemName]);
+    const quantity = Number(drafts[ingredient.id] ?? inventory[ingredient.id] ?? 0);
     if (!Number.isFinite(quantity) || quantity < 0) return;
-    onSetStock(itemName, unit === "kg" ? Math.round(quantity * 100) / 100 : quantity);
+    onSetStock(ingredient.id, Math.round(quantity * 1e6) / 1e6);
+  }
+
+  function addNewIngredient(event) {
+    event.preventDefault();
+    const parsedCost = Number(costPerUnit);
+    if (!name.trim() || !unit.trim() || !Number.isFinite(parsedCost) || parsedCost < 0) return;
+    const normalizedName = name.trim();
+    const id = `${normalizedName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${Date.now()}`;
+    onAddIngredient({ id, name: normalizedName, unit: unit.trim(), costPerUnit: Math.round(parsedCost * 100), category });
+    setName("");
+    setUnit("kg");
+    setCostPerUnit("");
   }
 
   return (
@@ -31,90 +33,72 @@ export default function InventoryManagement({ menu, inventory, branchName, onSet
       <header className="mb-6">
         <h1 className="text-[28px] font-bold leading-8">Inventory</h1>
         <p className="mt-1 text-sm text-[#496552] dark:text-[#AFCEB7]">
-          {branchName} stock only. Update available portions; stock is deducted when an order is paid.
+          {branchName} ingredient stock only. Stock is deducted when an order is paid.
         </p>
       </header>
 
-      <section className="flex flex-col gap-8">
-        {categories.map(([categoryName, categoryItems, unit]) => (
-          <div key={categoryName} className="flex flex-col">
-            <div className="mb-3 flex items-center justify-between border-b border-[#BFC9BF] pb-3 dark:border-[#3F4942]">
-              <h2 className="text-lg font-semibold">{categoryName}</h2>
-              <span className="rounded-full bg-[#E6E9E3] px-2.5 py-1 text-xs font-semibold text-[#496552] dark:bg-[#272B27] dark:text-[#AFCEB7]">
-                {categoryItems.length} items
-              </span>
-            </div>
+      <form onSubmit={addNewIngredient} className="mb-6 rounded-lg border border-[#BFC9BF] bg-white p-4 dark:border-[#3F4942] dark:bg-[#1C211D]">
+        <h2 className="mb-3 font-semibold">Add Ingredient</h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
+          <label className="text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
+            Name
+            <input value={name} onChange={(event) => setName(event.target.value)} required className="mt-1 min-h-10 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm dark:border-[#3F4942] dark:bg-[#101411]" />
+          </label>
+          <label className="text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
+            Unit
+            <input value={unit} onChange={(event) => setUnit(event.target.value)} required placeholder="kg, L, piece" className="mt-1 min-h-10 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm dark:border-[#3F4942] dark:bg-[#101411]" />
+          </label>
+          <label className="text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
+            Cost per unit
+            <input type="number" min="0" step="0.01" value={costPerUnit} onChange={(event) => setCostPerUnit(event.target.value)} required className="mt-1 min-h-10 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm dark:border-[#3F4942] dark:bg-[#101411]" />
+          </label>
+          <label className="text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
+            Category
+            <select value={category} onChange={(event) => setCategory(event.target.value)} required className="mt-1 min-h-10 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm dark:border-[#3F4942] dark:bg-[#101411]">
+              {ingredientCategories.map((ingredientCategory) => <option key={ingredientCategory} value={ingredientCategory}>{ingredientCategory}</option>)}
+            </select>
+          </label>
+          <button type="submit" className="self-end min-h-10 rounded-lg bg-[#005230] px-4 text-sm font-semibold text-white dark:bg-[#8AD7A7] dark:text-[#003920]">
+            Add ingredient
+          </button>
+        </div>
+      </form>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {categoryItems.map((item) => {
-                  const quantity = inventory[item.name] ?? 0;
+      <section className="flex flex-col gap-6">
+        {ingredientCategories.map((ingredientCategory) => {
+          const categoryIngredients = ingredients.filter((ingredient) => ingredient.category === ingredientCategory);
+          if (categoryIngredients.length === 0) return null;
+          return (
+            <section key={ingredientCategory}>
+              <div className="mb-3 border-b border-[#BFC9BF] pb-3 dark:border-[#3F4942]">
+                <h2 className="text-lg font-semibold">{ingredientCategory} · {categoryIngredients.length} items</h2>
+              </div>
+              <div className="overflow-hidden rounded-lg border border-[#BFC9BF] bg-white divide-y divide-[#BFC9BF] dark:border-[#3F4942] dark:bg-[#1C211D] dark:divide-[#3F4942]">
+                {categoryIngredients.map((ingredient) => {
+                  const quantity = inventory[ingredient.id] ?? 0;
                   const isOutOfStock = quantity === 0;
-                  const isLowStock = quantity > 0 && quantity <= 5;
-
+                  const isLowStock = quantity <= 5;
                   return (
-                    <article
-                      key={item.name}
-                      className="overflow-hidden rounded-lg border border-[#BFC9BF] bg-white dark:border-[#3F4942] dark:bg-[#1C211D]"
-                    >
-                      <div className="flex items-center gap-3 p-4">
-                        <img
-                          src={item.image}
-                          alt=""
-                          aria-hidden="true"
-                          className="h-14 w-14 shrink-0 rounded-md object-cover"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <h3 className="truncate font-semibold">{item.name}</h3>
-                          <p
-                            className={`mt-1 text-sm font-semibold ${isOutOfStock ? "text-[#BA1A1A] dark:text-[#FFB4AB]" : isLowStock ? "text-[#8A5A00] dark:text-[#FFE08A]" : "text-[#496552] dark:text-[#AFCEB7]"}`}
-                          >
-                            {isOutOfStock
-                              ? "Out of stock"
-                              : isLowStock
-                                ? "Low stock"
-                                : "In stock"}
-                            {" · "}
-                            {quantity} {unit === "kg" ? "kg" : "portions"}
-                          </p>
-                        </div>
+                    <form key={ingredient.id} onSubmit={(event) => saveStock(event, ingredient)} className="grid grid-cols-1 items-center gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto_180px_auto]">
+                      <div className="min-w-0">
+                        <h3 className="font-semibold">{ingredient.name}</h3>
+                        <p className="text-xs text-[#6F7A71] dark:text-[#BFC9BF]">{ingredient.unit} · cost {money.format(ingredient.costPerUnit / 100)} per {ingredient.unit}</p>
                       </div>
-                      <form
-                        onSubmit={(event) => saveStock(event, item.name, unit)}
-                        className="flex items-end gap-2 border-t border-[#BFC9BF] p-4 dark:border-[#3F4942]"
-                      >
-                        <label className="flex-1">
-                          <span className="mb-1 block text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
-                            {unit === "kg" ? "Set weight in kilograms" : "Set portion count"}
-                          </span>
-                          <input
-                            type="number"
-                            min="0"
-                            step={unit === "kg" ? "0.01" : "1"}
-                            required
-                            value={drafts[item.name] ?? String(quantity)}
-                            onChange={(event) =>
-                              setDrafts((current) => ({
-                                ...current,
-                                [item.name]: event.target.value,
-                              }))
-                            }
-                            aria-label={`Set ${item.name} stock`}
-                            className="min-h-10 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm outline-none focus:border-[#005230] focus:ring-2 focus:ring-[#005230]/20 dark:border-[#3F4942] dark:bg-[#101411]"
-                          />
-                        </label>
-                        <button
-                          type="submit"
-                          className="min-h-10 rounded-lg bg-[#005230] px-4 text-sm font-semibold text-white dark:bg-[#8AD7A7] dark:text-[#003920]"
-                        >
-                          Update
-                        </button>
-                      </form>
-                    </article>
+                      <p className={`text-sm font-semibold ${isOutOfStock ? "text-[#BA1A1A] dark:text-[#FFB4AB]" : isLowStock ? "text-[#8A5A00] dark:text-[#FFE08A]" : "text-[#496552] dark:text-[#AFCEB7]"}`}>
+                        {isOutOfStock ? "Out of stock" : isLowStock ? "Low stock" : "In stock"} · {quantity} {ingredient.unit}
+                      </p>
+                      <label>
+                        <span className="sr-only">Set {ingredient.name} stock</span>
+                        <input type="number" min="0" step="0.001" required value={drafts[ingredient.id] ?? String(quantity)} onChange={(event) => setDrafts((current) => ({ ...current, [ingredient.id]: event.target.value }))} className="min-h-10 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm outline-none focus:border-[#005230] focus:ring-2 focus:ring-[#005230]/20 dark:border-[#3F4942] dark:bg-[#101411]" />
+                      </label>
+                      <button type="submit" className="min-h-10 rounded-lg bg-[#005230] px-4 text-sm font-semibold text-white dark:bg-[#8AD7A7] dark:text-[#003920]">Set stock</button>
+                    </form>
                   );
                 })}
-            </div>
-          </div>
-        ))}
+              </div>
+            </section>
+          );
+        })}
       </section>
     </main>
   );

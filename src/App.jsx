@@ -12,6 +12,8 @@ import MenuManagement from "./components/menu/MenuManagement";
 import { menu } from "./data/menuData";
 import { branches, defaultBranchId } from "./data/branches";
 import { money } from "./utils/money";
+import { deductOrderIngredients, getMaxServings, getOrderShortage, getUnavailableIngredient } from "./utils/inventory";
+import { defaultInventoryByBranch, ingredientCategories, ingredients as defaultIngredients, recipes as defaultRecipes } from "./data/inventoryData";
 import LoginForm from "./components/auth/LoginForm";
 import { ConfirmDialog } from "./components/ui/DashboardDialog";
 
@@ -31,16 +33,6 @@ function loadMenu() {
   }
 }
 
-const menuItems = Object.values(menu).flat();
-const defaultInventory = Object.fromEntries(
-  menuItems.map((item) => [item.name, 20]),
-);
-
-Object.assign(defaultInventory, {
-  "CUT PORK CHOP": 10,
-  VEGES: 10,
-});
-
 function loadOrders(storageKey) {
   try {
     const savedOrders = JSON.parse(localStorage.getItem(storageKey) || "[]");
@@ -55,42 +47,89 @@ function loadOrders(storageKey) {
   }
 }
 
-function normalizeInventory(savedInventory) {
-  if (!savedInventory || typeof savedInventory !== "object" || Array.isArray(savedInventory)) {
-    return defaultInventory;
+function loadSavedArray(storageKey, fallback) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+    return Array.isArray(saved) ? saved : fallback;
+  } catch (error) {
+    console.error(`Could not load ${storageKey}; using starting data.`, error);
+    return fallback;
   }
+}
 
-  return Object.fromEntries(
-    Object.entries(defaultInventory).map(([itemName, initialQuantity]) => {
-      const savedQuantity = savedInventory[itemName];
-      return [
-        itemName,
-        Number.isFinite(savedQuantity) && savedQuantity >= 0
-          ? savedQuantity
-          : initialQuantity,
-      ];
-    }),
-  );
+function loadRecipes() {
+  const savedRecipes = loadSavedArray("rd-recipes", null);
+  if (savedRecipes) return savedRecipes;
+  try {
+    localStorage.setItem("rd-recipes", JSON.stringify(defaultRecipes));
+  } catch (error) {
+    console.error("Could not save starting recipes.", error);
+  }
+  return defaultRecipes;
+}
+
+function migrateIngredientCategories(savedIngredients) {
+  const defaultsById = new Map(defaultIngredients.map((ingredient) => [ingredient.id, ingredient]));
+  const defaultsByName = new Map(defaultIngredients.map((ingredient) => [ingredient.name.toLowerCase(), ingredient]));
+  return savedIngredients.map((ingredient) => {
+    const defaultIngredient = defaultsById.get(ingredient.id)
+      || defaultsByName.get(String(ingredient.name || "").toLowerCase());
+    const category = ingredientCategories.includes(ingredient.category)
+      ? ingredient.category
+      : defaultIngredient?.category || "Others";
+    return ingredient.category === category ? ingredient : { ...ingredient, category };
+  });
+}
+
+function loadIngredients() {
+  const savedIngredients = loadSavedArray("rd-ingredients", null);
+  const normalizedIngredients = savedIngredients
+    ? migrateIngredientCategories(savedIngredients)
+    : defaultIngredients;
+  try {
+    localStorage.setItem("rd-ingredients", JSON.stringify(normalizedIngredients));
+  } catch (error) {
+    console.error("Could not save ingredient categories.", error);
+  }
+  return normalizedIngredients;
 }
 
 function loadInventoryByBranch() {
   try {
-    const savedByBranch = JSON.parse(
-      localStorage.getItem("rd-inventory-by-branch") || "null",
+    const savedByBranch = JSON.parse(localStorage.getItem("rd-inventory-by-branch") || "null");
+    const savedIngredients = loadSavedArray("rd-ingredients", defaultIngredients);
+    const knownIngredients = [...defaultIngredients, ...savedIngredients.filter(
+      ({ id }) => !defaultIngredients.some((ingredient) => ingredient.id === id),
+    )];
+    const ingredientIds = new Set(knownIngredients.map(({ id }) => id));
+    const branchValues = Object.values(savedByBranch || {}).filter(
+      (value) => value && typeof value === "object" && !Array.isArray(value),
     );
-    const legacyInventory = JSON.parse(localStorage.getItem("rd-inventory") || "null");
-
-    return Object.fromEntries(
-      branches.map(({ id }) => [
-        id,
-        normalizeInventory(
-          savedByBranch?.[id] || (id === defaultBranchId ? legacyInventory : null),
-        ),
-      ]),
+    const hasIngredientKeys = branchValues.some((value) =>
+      Object.keys(value).some((key) => ingredientIds.has(key)),
     );
+    const hasLegacyKeys = branchValues.some((value) =>
+      Object.keys(value).some((key) => !ingredientIds.has(key)),
+    );
+    const isLegacyInventory = hasLegacyKeys && !hasIngredientKeys;
+    const inventorySource = isLegacyInventory ? null : savedByBranch;
+    const normalized = Object.fromEntries(
+      branches.map(({ id }) => {
+        const savedStock = inventorySource?.[id];
+        return [id, Object.fromEntries(knownIngredients.map(({ id: ingredientId }) => {
+          const startingQuantity = defaultInventoryByBranch[id]?.[ingredientId] ?? 0;
+          const savedQuantity = savedStock?.[ingredientId];
+          return [ingredientId, Number.isFinite(savedQuantity) && savedQuantity >= 0 ? savedQuantity : startingQuantity];
+        }))];
+      }),
+    );
+    if (isLegacyInventory || !savedByBranch) {
+      localStorage.setItem("rd-inventory-by-branch", JSON.stringify(normalized));
+    }
+    return normalized;
   } catch (error) {
     console.error("Could not load saved inventory; using starting stock.", error);
-    return Object.fromEntries(branches.map(({ id }) => [id, defaultInventory]));
+    return defaultInventoryByBranch;
   }
 }
 
@@ -109,11 +148,13 @@ function App() {
   const [orderHistory, setOrderHistory] = useState(() => loadOrders("rd-order-history"));
   const [pendingOrders, setPendingOrders] = useState(() => loadOrders("rd-pending-orders"));
   const [inventoryByBranch, setInventoryByBranch] = useState(loadInventoryByBranch);
-  const inventory = inventoryByBranch[activeBranchId] || defaultInventory;
+  const inventory = inventoryByBranch[activeBranchId] || defaultInventoryByBranch[activeBranchId];
   const [editingPendingId, setEditingPendingId] = useState(null);
   const [deletePendingId, setDeletePendingId] = useState(null);
   const [clearHistoryScope, setClearHistoryScope] = useState(undefined);
   const [menuData, setMenuData] = useState(loadMenu);
+  const [ingredientsData, setIngredientsData] = useState(loadIngredients);
+  const [recipesData, setRecipesData] = useState(loadRecipes);
   const [removeMenuItem, setRemoveMenuItem] = useState(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [appNotice, setAppNotice] = useState(null);
@@ -144,12 +185,10 @@ function App() {
   }
 
   function addToCart(item) {
-    const existingItem = cart.find((cartItem) => cartItem.name === item.name);
-    if ((existingItem?.quantity || 0) >= inventory[item.name]) {
+    if (getMaxServings(item.name, inventory, cart, recipesData) <= 0) {
+      const missingIngredient = getUnavailableIngredient(item.name, inventory, cart, recipesData, ingredientsData);
       showAppNotice(
-        inventory[item.name] === 0
-          ? `${item.name} is out of stock`
-          : `Only ${inventory[item.name]} ${item.name} available`,
+        missingIngredient ? `Not enough ${missingIngredient.name} for ${item.name}` : `No recipe is set for ${item.name}`,
         "error",
       );
       return;
@@ -179,8 +218,12 @@ function App() {
 
   function changeQuantity(itemName, change) {
     const item = cart.find((cartItem) => cartItem.name === itemName);
-    if (change > 0 && item && item.quantity >= inventory[itemName]) {
-      showAppNotice(`Only ${inventory[itemName]} ${itemName} available`, "error");
+    if (change > 0 && item && getMaxServings(itemName, inventory, cart, recipesData) <= 0) {
+      const missingIngredient = getUnavailableIngredient(itemName, inventory, cart, recipesData, ingredientsData);
+      showAppNotice(
+        missingIngredient ? `Not enough ${missingIngredient.name} for ${itemName}` : `No recipe is set for ${itemName}`,
+        "error",
+      );
       return;
     }
 
@@ -195,35 +238,55 @@ function App() {
     );
   }
 
-  function saveMenu(nextMenu) {
+  function saveMenuAndRecipes(nextMenu, nextRecipes) {
+    let previousMenu;
+    let previousRecipes;
     try {
+      previousMenu = localStorage.getItem("rd-menu");
+      previousRecipes = localStorage.getItem("rd-recipes");
       localStorage.setItem("rd-menu", JSON.stringify(nextMenu));
+      localStorage.setItem("rd-recipes", JSON.stringify(nextRecipes));
       setMenuData(nextMenu);
+      setRecipesData(nextRecipes);
       return true;
     } catch (error) {
-      console.error("Could not save menu changes.", error);
-      showAppNotice("Menu could not be saved.", "error");
+      console.error("Could not save menu and recipe changes.", error);
+      try {
+        if (previousMenu !== undefined) {
+          if (previousMenu === null) localStorage.removeItem("rd-menu");
+          else localStorage.setItem("rd-menu", previousMenu);
+        }
+        if (previousRecipes !== undefined) {
+          if (previousRecipes === null) localStorage.removeItem("rd-recipes");
+          else localStorage.setItem("rd-recipes", previousRecipes);
+        }
+      } catch (rollbackError) {
+        console.error("Could not roll back partially saved menu changes.", rollbackError);
+      }
+      showAppNotice("Menu and recipe changes could not be saved.", "error");
       return false;
     }
   }
 
-  function addMenuItem(category, item) {
+  function addMenuItem(category, item, recipeRows) {
     const categoryItems = menuData[category] || [];
     if (categoryItems.some((existingItem) => existingItem.name.toLowerCase() === item.name.toLowerCase())) {
       showAppNotice("An item with this name already exists.", "error");
       return;
     }
 
-    if (saveMenu({ ...menuData, [category]: [...categoryItems, item] })) {
-      const updatedInventoryByBranch = Object.fromEntries(
-        branches.map((branch) => [
-          branch.id,
-          { ...(inventoryByBranch[branch.id] || {}), [item.name]: 20 },
-        ]),
-      );
-      saveInventoryByBranch(updatedInventoryByBranch, "Menu was added, but inventory could not be saved.");
+    const nextRecipes = [...recipesData, ...recipeRows.map((row) => ({ ...row, menuItemName: item.name }))];
+    if (saveMenuAndRecipes({ ...menuData, [category]: [...categoryItems, item] }, nextRecipes)) {
       showAppNotice(`${item.name} added to ${category}`);
     }
+  }
+
+  function updateMenuRecipe(itemName, recipeRows) {
+    const nextRecipes = [
+      ...recipesData.filter((row) => row.menuItemName !== itemName),
+      ...recipeRows.map((row) => ({ ...row, menuItemName: itemName })),
+    ];
+    if (saveMenuAndRecipes(menuData, nextRecipes)) showAppNotice(`${itemName} recipe updated`);
   }
 
   function removeMenuItemConfirmed(category, item) {
@@ -232,10 +295,34 @@ function App() {
       [category]: (menuData[category] || []).filter((existingItem) => existingItem.name !== item.name),
     };
 
-    if (saveMenu(nextMenu)) {
+    const nextRecipes = recipesData.filter((row) => row.menuItemName !== item.name);
+    if (saveMenuAndRecipes(nextMenu, nextRecipes)) {
       setCart((currentCart) => currentCart.filter((cartItem) => cartItem.name !== item.name));
       showAppNotice(`${item.name} removed from the menu`);
     }
+  }
+
+  function addIngredient(ingredient) {
+    if (ingredientsData.some(({ name }) => name.toLowerCase() === ingredient.name.toLowerCase())) {
+      showAppNotice("An ingredient with this name already exists.", "error");
+      return;
+    }
+    const nextIngredients = [...ingredientsData, ingredient];
+    const nextInventoryByBranch = Object.fromEntries(branches.map(({ id }) => [
+      id,
+      { ...(inventoryByBranch[id] || {}), [ingredient.id]: 0 },
+    ]));
+    try {
+      localStorage.setItem("rd-ingredients", JSON.stringify(nextIngredients));
+      localStorage.setItem("rd-inventory-by-branch", JSON.stringify(nextInventoryByBranch));
+    } catch (error) {
+      console.error("Could not save the new ingredient.", error);
+      showAppNotice("Ingredient could not be saved.", "error");
+      return;
+    }
+    setIngredientsData(nextIngredients);
+    setInventoryByBranch(nextInventoryByBranch);
+    showAppNotice(`${ingredient.name} added`);
   }
 
   function navigateTo(label) {
@@ -403,6 +490,7 @@ function App() {
               operatorRole={operatorRole}
               branchId={activeBranchId}
               branchName={activeBranch.name}
+              canIncreaseQuantity={(itemName) => getMaxServings(itemName, inventory, cart, recipesData) > 0}
               onQuantityChange={changeQuantity}
               onRemove={(itemName) =>
                 setCart((currentCart) =>
@@ -411,27 +499,38 @@ function App() {
               }
               onClear={() => setCart([])}
               onComplete={(completedOrder) => {
-                const unavailableItem = completedOrder.items.find(
-                  (item) => item.quantity > (inventory[item.name] ?? 0),
+                const itemWithoutRecipe = completedOrder.items.find(
+                  (item) => !recipesData.some((row) => row.menuItemName === item.name),
                 );
-                if (unavailableItem) {
+                if (itemWithoutRecipe) {
+                  showAppNotice(`No recipe is set for ${itemWithoutRecipe.name}. Payment was not completed.`, "error");
+                  return false;
+                }
+                const unavailableIngredient = getOrderShortage(
+                  completedOrder.items,
+                  inventory,
+                  recipesData,
+                  ingredientsData,
+                );
+                if (unavailableIngredient) {
                   showAppNotice(
-                    `Not enough ${unavailableItem.name} in stock. Update the order or inventory.`,
+                    `Not enough ${unavailableIngredient.name} in stock. Update the order or inventory.`,
                     "error",
                   );
                   return false;
                 }
 
-                const updatedInventory = { ...inventory };
-                completedOrder.items.forEach((item) => {
-                  updatedInventory[item.name] -= item.quantity;
-                });
+                const updatedInventory = deductOrderIngredients(completedOrder.items, inventory, recipesData);
                 const updatedInventoryByBranch = {
                   ...inventoryByBranch,
                   [activeBranchId]: updatedInventory,
                 };
                 const updatedHistory = [completedOrder, ...orderHistory];
+                let previousInventory;
+                let previousHistory;
                 try {
+                  previousInventory = localStorage.getItem("rd-inventory-by-branch");
+                  previousHistory = localStorage.getItem("rd-order-history");
                   localStorage.setItem(
                     "rd-inventory-by-branch",
                     JSON.stringify(updatedInventoryByBranch),
@@ -442,6 +541,18 @@ function App() {
                   );
                 } catch (error) {
                   console.error("Could not save the completed order.", error);
+                  try {
+                    if (previousInventory !== undefined) {
+                      if (previousInventory === null) localStorage.removeItem("rd-inventory-by-branch");
+                      else localStorage.setItem("rd-inventory-by-branch", previousInventory);
+                    }
+                    if (previousHistory !== undefined) {
+                      if (previousHistory === null) localStorage.removeItem("rd-order-history");
+                      else localStorage.setItem("rd-order-history", previousHistory);
+                    }
+                  } catch (rollbackError) {
+                    console.error("Could not roll back a partially saved order.", rollbackError);
+                  }
                   showAppNotice("The order could not be saved. Payment was not completed.", "error");
                   return false;
                 }
@@ -500,23 +611,27 @@ function App() {
           ) : activePage === "INVENTORY" && canManageInventory ? (
             <InventoryManagement
               key={activeBranchId}
-              menu={menuData}
+              ingredients={ingredientsData}
               inventory={inventory}
               branchName={activeBranch.name}
-              onSetStock={(itemName, quantity) => {
-                const updatedInventory = { ...inventory, [itemName]: quantity };
+              onSetStock={(ingredientId, quantity) => {
+                const updatedInventory = { ...inventory, [ingredientId]: quantity };
                 const updatedInventoryByBranch = {
                   ...inventoryByBranch,
                   [activeBranchId]: updatedInventory,
                 };
                 if (!saveInventoryByBranch(updatedInventoryByBranch, "Inventory could not be saved.")) return;
-                showAppNotice(`${itemName} stock updated`);
+                showAppNotice("Ingredient stock updated");
               }}
+              onAddIngredient={addIngredient}
             />
           ) : activePage === "MENU-MANAGEMENT" && operatorRole === "owner" ? (
             <MenuManagement
               menu={menuData}
+              ingredients={ingredientsData}
+              recipes={recipesData}
               onSave={addMenuItem}
+              onSaveRecipe={updateMenuRecipe}
               onRequestRemove={(category, item) => setRemoveMenuItem({ category, item })}
             />
           ) : activePage === "REPORTS" && canViewReports ? (
@@ -542,6 +657,8 @@ function App() {
               activePage={activePage}
               menu={menuData}
               inventory={inventory}
+              recipes={recipesData}
+              cart={cart}
               cartCount={cartItemCount}
               onAdd={addToCart}
               onCheckout={openCheckout}

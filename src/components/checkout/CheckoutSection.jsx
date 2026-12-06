@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Banknote, CreditCard, Smartphone, Trash2 } from "lucide-react";
 import { money } from "../../utils/money";
 
-export default function CheckoutSection({ cart, operatorRole, branchId, branchName, onQuantityChange, onRemove, onClear, onComplete, onSavePending, onBack }) {
+export default function CheckoutSection({ cart, operatorRole, branchId, branchName, canIncreaseQuantity, onQuantityChange, onRemove, onClear, onComplete, onSavePending, onBack }) {
     const [paymentMethod, setPaymentMethod] = useState("cash");
     const [confirmation, setConfirmation] = useState(null);
     const [has20PercentDiscount, setHas20PercentDiscount] = useState(false);
@@ -127,7 +127,7 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                                                     <div className="flex items-center gap-1">
                                                         <button type="button" aria-label={`Decrease ${item.name} quantity`} onClick={() => onQuantityChange(item.name, -1)} className="grid h-8 w-8 place-items-center rounded-md bg-[#E6E9E3] text-lg font-semibold dark:bg-[#272B27]">−</button>
                                                         <span className="w-6 text-center font-mono text-sm tabular-nums">{item.quantity}</span>
-                                                        <button type="button" aria-label={`Increase ${item.name} quantity`} onClick={() => onQuantityChange(item.name, 1)} className="grid h-8 w-8 place-items-center rounded-md bg-[#E6E9E3] text-lg font-semibold dark:bg-[#272B27]">+</button>
+                                                        <button type="button" aria-label={`Increase ${item.name} quantity`} aria-disabled={!canIncreaseQuantity(item.name)} title={!canIncreaseQuantity(item.name) ? "Not enough ingredient stock" : "Increase quantity"} onClick={() => onQuantityChange(item.name, 1)} className={`grid h-8 w-8 place-items-center rounded-md bg-[#E6E9E3] text-lg font-semibold dark:bg-[#272B27] ${!canIncreaseQuantity(item.name) ? "cursor-not-allowed opacity-40" : ""}`}>+</button>
                                                     </div>
                                                     <span className="w-20 text-right font-mono text-sm font-semibold tabular-nums text-[#005230] dark:text-[#8AD7A7]">{money.format((Math.round(item.price * 100) * item.quantity) / 100)}</span>
                                                     <button type="button" aria-label={`Remove ${item.name} from order`} onClick={() => onRemove(item.name)} className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-[#BA1A1A] hover:bg-[#FFDAD6]/60 dark:text-[#FFB4AB] dark:hover:bg-[#93000A]/30">

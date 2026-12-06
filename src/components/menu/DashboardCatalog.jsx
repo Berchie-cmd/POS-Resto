@@ -8,6 +8,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { money } from "../../utils/money";
+import { getMaxServings } from "../../utils/inventory";
 
 const posFeatures = [
   {
@@ -48,7 +49,7 @@ const posFeatures = [
   },
 ];
 
-export default function DashboardCatalog({ activePage, menu, inventory, cartCount, onAdd, onCheckout }) {
+export default function DashboardCatalog({ activePage, menu, inventory, recipes, cart, cartCount, onAdd, onCheckout }) {
   const [search, setSearch] = useState("");
   const [orderType, setOrderType] = useState("Dine-in");
 
@@ -146,7 +147,10 @@ export default function DashboardCatalog({ activePage, menu, inventory, cartCoun
         </section>
       ) : (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((item) => (
+          {items.map((item) => {
+            const maxServings = getMaxServings(item.name, inventory, cart, recipes);
+            const isOutOfStock = maxServings === 0;
+            return (
           <article
             key={item.name}
             className="flex min-h-85 flex-col justify-between overflow-hidden rounded-lg border border-[#BFC9BF] bg-white transition hover:border-[#005230] dark:border-[#3F4942] dark:bg-[#181D19]"
@@ -162,22 +166,24 @@ export default function DashboardCatalog({ activePage, menu, inventory, cartCoun
             <footer className="flex items-center justify-between px-4 pb-4 pt-3">
               <div>
                 <span className="block font-mono text-sm font-semibold text-[#005230] dark:text-[#8AD7A7]">{money.format(item.price)}</span>
-                <span className={`mt-1 block text-xs font-semibold ${inventory[item.name] === 0 ? "text-[#BA1A1A] dark:text-[#FFB4AB]" : inventory[item.name] <= 5 ? "text-[#8A5A00] dark:text-[#FFE08A]" : "text-[#496552] dark:text-[#AFCEB7]"}`}>
-                  {inventory[item.name] === 0 ? "Sold out" : `${inventory[item.name]} available`}
+                <span className={`mt-1 block text-xs font-semibold ${isOutOfStock ? "text-[#BA1A1A] dark:text-[#FFB4AB]" : maxServings <= 5 ? "text-[#8A5A00] dark:text-[#FFE08A]" : "text-[#496552] dark:text-[#AFCEB7]"}`}>
+                  {isOutOfStock ? "Out of stock" : `${maxServings} more servings`}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => onAdd(item)}
                 aria-label={`Add ${item.name}`}
-                disabled={inventory[item.name] === 0}
-                className="grid h-9 w-9 place-items-center rounded bg-[#005230] text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#8AD7A7] dark:text-[#003920]"
+                aria-disabled={isOutOfStock}
+                title={isOutOfStock ? "Out of stock" : `Add ${item.name}`}
+                className={`grid h-9 w-9 place-items-center rounded bg-[#005230] text-white dark:bg-[#8AD7A7] dark:text-[#003920] ${isOutOfStock ? "cursor-not-allowed opacity-40" : ""}`}
               >
                 <span aria-hidden="true" className="text-xl leading-none">+</span>
               </button>
             </footer>
           </article>
-          ))}
+            );
+          })}
         </section>
       )}
 

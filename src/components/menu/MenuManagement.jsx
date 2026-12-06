@@ -51,7 +51,7 @@ function resizeImage(file) {
   });
 }
 
-export default function MenuManagement({ menu, onSave, onRequestRemove }) {
+export default function MenuManagement({ menu, ingredients, recipes, onSave, onSaveRecipe, onRequestRemove }) {
   const [category, setCategory] = useState("foods");
   const [name, setName] = useState("");
   const [detail, setDetail] = useState("");
@@ -59,6 +59,8 @@ export default function MenuManagement({ menu, onSave, onRequestRemove }) {
   const [image, setImage] = useState("");
   const [imageError, setImageError] = useState("");
   const [imageProcessing, setImageProcessing] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
+  const [recipeRows, setRecipeRows] = useState([{ ingredientId: "", quantityNeeded: "" }]);
 
   async function handleImageChange(event) {
     const file = event.target.files?.[0];
@@ -79,22 +81,43 @@ export default function MenuManagement({ menu, onSave, onRequestRemove }) {
   function handleSubmit(event) {
     event.preventDefault();
 
-    const parsedPrice = Number(price);
-    if (!name.trim() || !Number.isFinite(parsedPrice) || parsedPrice < 0) return;
+    const parsedRecipe = recipeRows.map((row) => ({
+      ingredientId: row.ingredientId,
+      quantityNeeded: Number(row.quantityNeeded),
+    }));
+    if (!parsedRecipe.length || parsedRecipe.some((row) => !row.ingredientId || !Number.isFinite(row.quantityNeeded) || row.quantityNeeded <= 0)) return;
 
-    onSave(category, {
-      name: name.trim().toUpperCase(),
-      detail: detail.trim() || "Menu item",
-      price: parsedPrice,
-      image: image || "/drink-cup.png",
-      tag: "Menu item",
-    });
+    if (editingItem) {
+      onSaveRecipe(editingItem.name, parsedRecipe);
+      setEditingItem(null);
+    } else {
+      const parsedPrice = Number(price);
+      if (!name.trim() || !Number.isFinite(parsedPrice) || parsedPrice < 0) return;
+      onSave(category, {
+        name: name.trim().toUpperCase(),
+        detail: detail.trim() || "Menu item",
+        price: parsedPrice,
+        image: image || "/drink-cup.png",
+        tag: "Menu item",
+      }, parsedRecipe);
+    }
 
     setName("");
     setDetail("");
     setPrice("");
     setImage("");
     setImageError("");
+    setRecipeRows([{ ingredientId: "", quantityNeeded: "" }]);
+  }
+
+  function startRecipeEdit(categoryKey, item) {
+    setCategory(categoryKey);
+    setEditingItem(item);
+    const savedRows = recipes
+      .filter((row) => row.menuItemName === item.name)
+      .map((row) => ({ ingredientId: row.ingredientId, quantityNeeded: String(row.quantityNeeded) }));
+    setRecipeRows(savedRows.length ? savedRows : [{ ingredientId: "", quantityNeeded: "" }]);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
@@ -107,8 +130,8 @@ export default function MenuManagement({ menu, onSave, onRequestRemove }) {
       </header>
 
       <form onSubmit={handleSubmit} className="mb-8 rounded-lg border border-[#BFC9BF] bg-white p-4 dark:border-[#3F4942] dark:bg-[#181D19]">
-        <h2 className="mb-4 font-semibold">Add Menu Item</h2>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
+        <h2 className="mb-4 font-semibold">{editingItem ? `Edit Recipe: ${editingItem.name}` : "Add Menu Item"}</h2>
+        {!editingItem && <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
           <label className="text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
             Category
             <select value={category} onChange={(event) => setCategory(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm dark:border-[#3F4942] dark:bg-[#101411]">
@@ -131,7 +154,38 @@ export default function MenuManagement({ menu, onSave, onRequestRemove }) {
             Description
             <input value={detail} onChange={(event) => setDetail(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-[#BFC9BF] px-3 text-sm dark:border-[#3F4942] dark:bg-[#101411]" />
           </label>
-        </div>
+        </div>}
+        <section className="mt-4 border-t border-[#BFC9BF] pt-4 dark:border-[#3F4942]">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-sm font-semibold">Recipe ingredients</h3>
+            <button type="button" onClick={() => setRecipeRows((current) => [...current, { ingredientId: "", quantityNeeded: "" }])} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#BFC9BF] px-3 text-xs font-semibold dark:border-[#3F4942]">
+              <Plus aria-hidden="true" size={16} /> Add row
+            </button>
+          </div>
+          <div className="flex flex-col gap-2">
+            {recipeRows.map((row, index) => {
+              const selectedIngredient = ingredients.find(({ id }) => id === row.ingredientId);
+              return (
+                <div key={index} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_160px_100px]">
+                  <label className="text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
+                    Ingredient
+                    <select required value={row.ingredientId} onChange={(event) => setRecipeRows((current) => current.map((entry, rowIndex) => rowIndex === index ? { ...entry, ingredientId: event.target.value } : entry))} className="mt-1 min-h-10 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm dark:border-[#3F4942] dark:bg-[#101411]">
+                      <option value="">Select ingredient</option>
+                      {ingredients.map((ingredient) => <option key={ingredient.id} value={ingredient.id}>{ingredient.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-xs font-semibold text-[#496552] dark:text-[#AFCEB7]">
+                    Quantity needed {selectedIngredient ? `(${selectedIngredient.unit})` : ""}
+                    <input type="number" min="0.000001" step="0.001" required value={row.quantityNeeded} onChange={(event) => setRecipeRows((current) => current.map((entry, rowIndex) => rowIndex === index ? { ...entry, quantityNeeded: event.target.value } : entry))} className="mt-1 min-h-10 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm dark:border-[#3F4942] dark:bg-[#101411]" />
+                  </label>
+                  <button type="button" aria-label="Remove recipe row" onClick={() => setRecipeRows((current) => current.filter((_, rowIndex) => rowIndex !== index))} className="grid h-10 w-10 place-items-center rounded-lg text-[#BA1A1A] hover:bg-[#FFDAD6]/60 dark:text-[#FFB4AB] dark:hover:bg-[#93000A]/30">
+                    <Trash2 aria-hidden="true" size={17} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
         {imageError && (
           <p role="alert" className="mt-3 text-sm font-semibold text-[#BA1A1A] dark:text-[#FFB4AB]">
             {imageError}
@@ -140,9 +194,10 @@ export default function MenuManagement({ menu, onSave, onRequestRemove }) {
         {image && (
           <img src={image} alt="Uploaded menu item preview" className="mt-3 h-20 w-20 rounded-lg object-cover" />
         )}
-        <button type="submit" disabled={imageProcessing} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#005230] px-4 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60 dark:bg-[#8AD7A7] dark:text-[#003920]">
-          <Plus aria-hidden="true" size={18} /> {imageProcessing ? "Processing image..." : "Add Item"}
+        <button type="submit" disabled={imageProcessing || ingredients.length === 0} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#005230] px-4 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60 dark:bg-[#8AD7A7] dark:text-[#003920]">
+          <Plus aria-hidden="true" size={18} /> {imageProcessing ? "Processing image..." : editingItem ? "Save Recipe" : "Add Item"}
         </button>
+        {editingItem && <button type="button" onClick={() => { setEditingItem(null); setRecipeRows([{ ingredientId: "", quantityNeeded: "" }]); }} className="ml-2 min-h-10 rounded-lg border border-[#BFC9BF] px-4 text-sm font-semibold dark:border-[#3F4942]">Cancel</button>}
       </form>
 
       <section className="flex flex-col gap-8">
@@ -167,6 +222,10 @@ export default function MenuManagement({ menu, onSave, onRequestRemove }) {
                   </div>
                   <div className="border-t border-[#BFC9BF] px-4 py-3 font-mono text-sm font-semibold text-[#005230] dark:border-[#3F4942] dark:text-[#8AD7A7]">
                     {money.format(item.price)}
+                  </div>
+                  <div className="flex items-center justify-between border-t border-[#BFC9BF] px-4 py-3 dark:border-[#3F4942]">
+                    <span className="text-xs text-[#496552] dark:text-[#AFCEB7]">{recipes.filter((row) => row.menuItemName === item.name).length} recipe ingredients</span>
+                    <button type="button" onClick={() => startRecipeEdit(categoryKey, item)} className="text-sm font-semibold text-[#005230] dark:text-[#8AD7A7]">Edit recipe</button>
                   </div>
                 </article>
               ))}
