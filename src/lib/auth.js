@@ -1,83 +1,80 @@
 import { getSupabaseClient } from "./supabase";
+import { branches } from "../data/branches";
+import { loadBranchIds } from "./catalogApi";
 
-export async function loginEmployee({ username, email, role, branchName }) {
+export async function loginWithPassword({ email, password, branchId }) {
   const supabase = getSupabaseClient();
-  let { data: employee, error } = await supabase
-    .from("employees")
-    .select("employee_id")
-    .eq("username", username)
-    .maybeSingle();
+  let signInError;
+  try {
+    ({ error: signInError } = await supabase.auth.signInWithPassword({ email, password }));
+  } catch {
+    throw new Error("Could not connect to the database");
+  }
+  if (signInError) {
+    if (signInError.code === "email_not_confirmed") {
+      throw new Error("This account is not confirmed yet.");
+    }
+    if (signInError.code === "invalid_credentials" || signInError.status === 400) {
+      throw new Error("Incorrect email or password.");
+    }
+    throw new Error("Could not connect to the database");
+  }
 
-  if (error) throw error;
+  async function rejectSignIn(message) {
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) throw new Error("Could not connect to the database");
+    throw new Error(message);
+  }
 
-  if (!employee) {
-    const result = await supabase
+  let employeeResult;
+  try {
+    employeeResult = await supabase
       .from("employees")
-      .select("employee_id")
-      .eq("email", email)
+      .select("employee_id, first_name, last_name, status")
+      .ilike("email", email)
       .maybeSingle();
-    if (result.error) throw result.error;
-    employee = result.data;
+  } catch {
+    await rejectSignIn("Could not connect to the database");
+  }
+  if (employeeResult.error) await rejectSignIn("Could not connect to the database");
+  const employee = employeeResult.data;
+  if (!employee || employee.status !== "active") {
+    await rejectSignIn("This account is not an active staff account.");
   }
 
-  if (!employee) {
-    const result = await supabase
-      .from("employees")
-      .insert({
-        first_name: username,
-        last_name: "-",
-        email,
-        username,
-        password_hash: "",
-      })
-      .select("employee_id")
-      .single();
-    if (result.error) throw result.error;
-    employee = result.data;
-  }
-
-  const roleResult = await supabase
-    .from("roles")
-    .select("role_id")
-    .eq("role_name", role)
-    .maybeSingle();
-  if (roleResult.error) throw roleResult.error;
-  if (!roleResult.data) throw new Error("Selected role was not found.");
-
-  const branchResult = await supabase
-    .from("branches")
-    .select("branch_id")
-    .eq("branch_name", branchName)
-    .maybeSingle();
-  if (branchResult.error) throw branchResult.error;
-  if (!branchResult.data) throw new Error("Selected branch was not found.");
-
-  const employeeBranchResult = await supabase
+  const employeeBranchesResult = await supabase
     .from("employee_branches")
-    .select("employee_branch_id")
+    .select("branch_id, roles ( role_name )")
     .eq("employee_id", employee.employee_id)
-    .eq("branch_id", branchResult.data.branch_id)
-    .maybeSingle();
-  if (employeeBranchResult.error) throw employeeBranchResult.error;
+    .eq("is_active", true);
+  if (employeeBranchesResult.error) {
+    await rejectSignIn("Could not connect to the database");
+  }
+  const employeeBranches = employeeBranchesResult.data;
+  if (!employeeBranches.length) {
+    await rejectSignIn("This account has no branch access.");
+  }
 
-  const association = employeeBranchResult.data
-    ? await supabase
-      .from("employee_branches")
-      .update({ role_id: roleResult.data.role_id, is_active: true })
-      .eq("employee_branch_id", employeeBranchResult.data.employee_branch_id)
-    : await supabase
-      .from("employee_branches")
-      .insert({
-        employee_id: employee.employee_id,
-        branch_id: branchResult.data.branch_id,
-        role_id: roleResult.data.role_id,
-        is_active: true,
-      });
-
-  if (association.error) throw association.error;
+  let branchDbIds;
+  try {
+    branchDbIds = await loadBranchIds();
+  } catch {
+    await rejectSignIn("Could not connect to the database");
+  }
+  const branchDbId = branchDbIds[branchId];
+  if (!branchDbId) await rejectSignIn("Could not connect to the database");
+  const role = employeeBranches.some((row) => row.roles?.role_name === "owner")
+    ? "owner"
+    : "employee";
+  if (role !== "owner" && !employeeBranches.some((row) => row.branch_id === branchDbId)) {
+    const branchName = branches.find((branch) => branch.id === branchId)?.name || "selected branch";
+    await rejectSignIn(`This account does not work in ${branchName}.`);
+  }
 
   return {
     employeeId: employee.employee_id,
-    branchDbId: branchResult.data.branch_id,
+    fullName: `${employee.first_name} ${employee.last_name}`,
+    role,
+    branchDbId,
   };
 }

@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { branches, defaultBranchId } from "../../data/branches";
-import { loginEmployee } from "../../lib/auth";
+import { loginWithPassword } from "../../lib/auth";
 
 function LoginForm({ onLogin, darkMode = false, toggleDark }) {
-  const [role, setRole] = useState("employee");
   const [branchId, setBranchId] = useState(defaultBranchId);
   const [showPassword, setShowPassword] = useState(false);
   const [validationMessage, setValidationMessage] = useState("");
@@ -12,12 +11,11 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
   async function handleSubmit(event) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    const username = String(formData.get("username") || "").trim();
     const email = String(formData.get("email") || "").trim();
     const password = String(formData.get("password") || "");
 
-    if (!username || !email || !password) {
-      setValidationMessage("Enter a username, email address, and password to continue.");
+    if (!email || !password) {
+      setValidationMessage("Enter your email address and password to continue.");
       return;
     }
 
@@ -29,20 +27,14 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
     setValidationMessage("");
     setIsLoading(true);
     try {
-      const branchName = branches.find((branch) => branch.id === branchId)?.name;
-      const { employeeId, branchDbId } = await loginEmployee({ username, email, role, branchName });
-      onLogin({ role, username, branchId, employeeId, branchDbId });
-    } catch {
-      setValidationMessage("Could not connect to the database");
+      const { employeeId, fullName, role, branchDbId } = await loginWithPassword({ email, password, branchId });
+      onLogin({ role, username: fullName, branchId, employeeId, branchDbId });
+    } catch (error) {
+      setValidationMessage(error.message || "Could not connect to the database");
     } finally {
       setIsLoading(false);
     }
   }
-
-  const roleHint =
-    role === "owner"
-      ? "Owner access: View reports and history across both branches. POS and inventory use the branch selected at sign-in."
-      : "Employee access: Take orders, manage pending tickets, and view reports and history for the selected branch.";
 
   return (
     <div className="min-h-screen bg-[#F7FAF4] text-[#181D19] transition-colors dark:bg-[#101411] dark:text-[#E0E3DE] lg:grid lg:grid-cols-12">
@@ -94,7 +86,7 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
       <main className="flex min-h-screen flex-col items-center justify-between gap-6 p-5 sm:p-8 lg:col-span-6 lg:p-10">
         <div className="flex w-full max-w-md items-center justify-between gap-3">
           <span className="text-sm font-semibold text-[#496552] dark:text-[#AFCEB7]">
-            Demo Staff Sign In
+            Staff Account Sign In
           </span>
           <button
             type="button"
@@ -113,32 +105,10 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
             <div>
               <h2 className="text-[28px] font-bold leading-8">Staff Sign In</h2>
               <p className="mt-1 text-sm text-[#3F4942] dark:text-[#BFC9BF]">
-                Select a demo role and branch to open the register.
+                Sign in with your staff account.
               </p>
             </div>
           </header>
-
-          <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#EBEFE9] p-1 dark:bg-[#1C211D]" role="tablist" aria-label="Account role">
-            {[
-              ["employee", "Employee"],
-              ["owner", "Owner"],
-            ].map(([roleValue, label]) => (
-              <button
-                key={roleValue}
-                type="button"
-                role="tab"
-                aria-selected={role === roleValue}
-                onClick={() => setRole(roleValue)}
-                className={`min-h-11 rounded px-3 text-sm font-semibold transition ${role === roleValue ? "bg-[#005230] text-white dark:bg-[#8AD7A7] dark:text-[#003920]" : "text-[#496552] hover:text-[#181D19] dark:text-[#AFCEB7] dark:hover:text-[#E0E3DE]"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <p className="flex items-center rounded bg-[#C8E7D0]/70 px-3 py-2 text-sm font-semibold text-[#005230] dark:bg-[#314D3B]/50 dark:text-[#8AD7A7]">
-            {roleHint}
-          </p>
 
           <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
             {validationMessage && (
@@ -160,18 +130,6 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
               </select>
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-semibold">Username</span>
-              <input
-                name="username"
-                type="text"
-                required
-                autoComplete="username"
-                placeholder="e.g. Juan Dela Cruz"
-                className="min-h-11 w-full rounded-lg border border-[#BFC9BF] bg-white px-3 text-sm outline-none focus:border-[#005230] focus:ring-2 focus:ring-[#005230]/20 dark:border-[#3F4942] dark:bg-[#101411]"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1.5">
               <span className="text-sm font-semibold">Email Address</span>
               <input
                 name="email"
@@ -186,10 +144,7 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="flex items-center justify-between">
-                <span className="text-sm font-semibold">Password</span>
-                <a href="#forgot" className="text-sm font-semibold text-[#005230] hover:underline dark:text-[#8AD7A7]">Forgot password?</a>
-              </span>
+              <span className="text-sm font-semibold">Password</span>
               <div className="relative">
                 <input
                   name="password"
@@ -216,13 +171,13 @@ function LoginForm({ onLogin, darkMode = false, toggleDark }) {
               aria-busy={isLoading}
               className="mt-1 min-h-12 w-full rounded bg-[#005230] px-5 text-sm font-semibold text-white transition hover:bg-[#1B6B44] active:scale-[.99] dark:bg-[#8AD7A7] dark:text-[#003920]"
             >
-              {isLoading ? "Signing In..." : `Sign In as ${role === "owner" ? "Owner" : "Employee"}`}
+              {isLoading ? "Signing In..." : "Sign In"}
             </button>
           </form>
         </section>
 
         <footer className="w-full max-w-md text-center text-sm text-[#496552] dark:text-[#89938A]">
-          Demo only: sign-in details are not verified, role restrictions run in the browser, and data is stored here. Use server-side access control and a shared database before real staff use.
+          Sign-in is checked by the database. Your role comes from your account.
         </footer>
       </main>
     </div>

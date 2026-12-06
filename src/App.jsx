@@ -35,6 +35,7 @@ import {
   deletePendingOrder,
   savePendingOrder,
 } from "./lib/ordersApi";
+import { getSupabaseClient } from "./lib/supabase";
 
 function App() {
   // Keep the theme state here so the navbar can toggle it.
@@ -666,7 +667,12 @@ function App() {
             message="Your current sign-in session will end. Unsaved cart items will be cleared."
             confirmLabel="Log out"
             onCancel={() => setLogoutConfirmOpen(false)}
-            onConfirm={() => {
+            onConfirm={async () => {
+              const { error } = await getSupabaseClient().auth.signOut();
+              if (error) {
+                showAppNotice("Could not sign out. Please try again.", "error");
+                return;
+              }
               setCart([]);
               setEditingPendingId(null);
               setLogoutConfirmOpen(false);
