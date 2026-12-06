@@ -52,7 +52,7 @@ function resizeImage(file) {
   });
 }
 
-export default function MenuManagement({ menu, ingredients, recipes, onSave, onSaveRecipe, onRequestRemove }) {
+export default function MenuManagement({ menu, ingredients, recipes, onSave, onSaveRecipe, onSavePrice, onRequestRemove }) {
   const [category, setCategory] = useState("foods");
   const [name, setName] = useState("");
   const [detail, setDetail] = useState("");
@@ -61,6 +61,9 @@ export default function MenuManagement({ menu, ingredients, recipes, onSave, onS
   const [imageError, setImageError] = useState("");
   const [imageProcessing, setImageProcessing] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [editingPriceItem, setEditingPriceItem] = useState(null);
+  const [priceDraft, setPriceDraft] = useState("");
+  const [isSavingPrice, setIsSavingPrice] = useState(false);
   const [recipeRows, setRecipeRows] = useState([{ ingredientId: "", quantityNeeded: "" }]);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -128,6 +131,24 @@ export default function MenuManagement({ menu, ingredients, recipes, onSave, onS
       .map((row) => ({ ingredientId: row.ingredientId, quantityNeeded: String(row.quantityNeeded) }));
     setRecipeRows(savedRows.length ? savedRows : [{ ingredientId: "", quantityNeeded: "" }]);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function startPriceEdit(item) {
+    setEditingPriceItem(item);
+    setPriceDraft((item.price / 100).toFixed(2));
+  }
+
+  async function handlePriceSave(categoryKey, item) {
+    const parsedPrice = Number(priceDraft);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) return;
+
+    setIsSavingPrice(true);
+    try {
+      const saved = await onSavePrice(categoryKey, item, pesosToCents(parsedPrice));
+      if (saved) setEditingPriceItem(null);
+    } finally {
+      setIsSavingPrice(false);
+    }
   }
 
   return (
@@ -230,8 +251,50 @@ export default function MenuManagement({ menu, ingredients, recipes, onSave, onS
                       <Trash2 aria-hidden="true" size={18} />
                     </button>
                   </div>
-                  <div className="border-t border-[#BFC9BF] px-4 py-3 font-mono text-sm font-semibold text-[#005230] dark:border-[#3F4942] dark:text-[#8AD7A7]">
-                    {money.format(item.price / 100)}
+                  <div className="border-t border-[#BFC9BF] px-4 py-3 dark:border-[#3F4942]">
+                    {editingPriceItem?.name === item.name ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-[#496552] dark:text-[#AFCEB7]">Price</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={priceDraft}
+                          onChange={(event) => setPriceDraft(event.target.value)}
+                          disabled={isSavingPrice}
+                          className="min-h-9 min-w-0 flex-1 rounded-lg border border-[#BFC9BF] px-3 text-sm font-semibold dark:border-[#3F4942] dark:bg-[#101411]"
+                        />
+                        <button
+                          type="button"
+                          disabled={isSavingPrice}
+                          onClick={() => handlePriceSave(categoryKey, item)}
+                          className="min-h-9 rounded-lg bg-[#005230] px-3 text-xs font-semibold text-white disabled:opacity-60 dark:bg-[#8AD7A7] dark:text-[#003920]"
+                        >
+                          {isSavingPrice ? "Saving..." : "Save"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSavingPrice}
+                          onClick={() => setEditingPriceItem(null)}
+                          className="min-h-9 rounded-lg border border-[#BFC9BF] px-3 text-xs font-semibold dark:border-[#3F4942]"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-sm font-semibold text-[#005230] dark:text-[#8AD7A7]">
+                          {money.format(item.price / 100)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => startPriceEdit(item)}
+                          className="text-sm font-semibold text-[#005230] dark:text-[#8AD7A7]"
+                        >
+                          Edit price
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center justify-between border-t border-[#BFC9BF] px-4 py-3 dark:border-[#3F4942]">
                     <span className="text-xs text-[#496552] dark:text-[#AFCEB7]">{recipes.filter((row) => row.menuItemName === item.name).length} recipe ingredients</span>

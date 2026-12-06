@@ -6,6 +6,7 @@ import {
   mapInventoryCategories,
   mapMenuRows,
   mapRecipeRows,
+  centsToPesos,
   toInventoryItemRow,
   toMenuItemRow,
   toRecipeRows,
@@ -175,6 +176,22 @@ export async function replaceMenuItemRecipe(itemName, recipeRows) {
     }
     throw new Error(`Could not save the updated recipe: ${insertResult.error.message}`);
   }
+}
+
+export async function updateMenuItemPrice(item, priceCents) {
+  if (!Number.isInteger(priceCents) || priceCents < 0) {
+    throw new Error("Price must be zero or a positive amount.");
+  }
+  const supabase = getSupabaseClient();
+  const menuItemId = await findMenuItemId(supabase, item);
+  const result = await supabase
+    .from("menu_items")
+    .update({ price: centsToPesos(priceCents) })
+    .eq("menu_item_id", menuItemId)
+    .select("menu_item_id")
+    .single();
+  requireData(result, "Could not update the menu item price");
+  return priceCents;
 }
 
 export async function addIngredient(ingredient, branchDbIds) {

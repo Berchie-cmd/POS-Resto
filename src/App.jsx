@@ -27,6 +27,7 @@ import {
   loadRecipes,
   removeMenuItem as removeMenuItemFromDatabase,
   replaceMenuItemRecipe,
+  updateMenuItemPrice,
   setBranchStock,
 } from "./lib/catalogApi";
 import {
@@ -238,6 +239,32 @@ function App() {
       return true;
     } catch (error) {
       showAppNotice(error.message || "Recipe could not be saved.", "error");
+      return false;
+    }
+  }
+
+  async function updateMenuPrice(category, item, priceCents) {
+    try {
+      await updateMenuItemPrice(item, priceCents);
+      setMenuData((current) => ({
+        ...current,
+        [category]: current[category].map((existingItem) =>
+          existingItem.name === item.name
+            ? { ...existingItem, price: priceCents }
+            : existingItem,
+        ),
+      }));
+      setCart((currentCart) =>
+        currentCart.map((cartItem) =>
+          cartItem.name === item.name
+            ? { ...cartItem, price: priceCents }
+            : cartItem,
+        ),
+      );
+      showAppNotice(`${item.name} price updated`);
+      return true;
+    } catch (error) {
+      showAppNotice(error.message || "Menu item price could not be saved.", "error");
       return false;
     }
   }
@@ -595,6 +622,7 @@ function App() {
               recipes={recipesData}
               onSave={addMenuItem}
               onSaveRecipe={updateMenuRecipe}
+              onSavePrice={updateMenuPrice}
               onRequestRemove={(category, item) => setRemoveMenuItem({ category, item })}
             />
           ) : activePage === "REPORTS" && canViewReports ? (
