@@ -5,17 +5,23 @@ import { money } from "../../utils/money";
 export default function CheckoutSection({ cart, operatorRole, branchId, branchName, canIncreaseQuantity, onQuantityChange, onRemove, onClear, onComplete, onSavePending, onBack }) {
     const [paymentMethod, setPaymentMethod] = useState("cash");
     const [confirmation, setConfirmation] = useState(null);
-    const [has20PercentDiscount, setHas20PercentDiscount] = useState(false);
+    const [has20PercentOrderDiscount, setHas20PercentOrderDiscount] = useState(false);
+    const [hasPwdSeniorDiscount, setHasPwdSeniorDiscount] = useState(false);
     const subtotalCents = cart.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
-    const qualifiesFor20PercentDiscount = subtotalCents >= 30000;
-    const discountCents = has20PercentDiscount && qualifiesFor20PercentDiscount
+    const qualifiesFor20PercentOrderDiscount = subtotalCents >= 30000;
+    const orderDiscountCents = has20PercentOrderDiscount && qualifiesFor20PercentOrderDiscount
         ? Math.round(subtotalCents * 20 / 100)
         : 0;
+    const pwdSeniorDiscountCents = hasPwdSeniorDiscount
+        ? Math.round(subtotalCents * 10 / 100)
+        : 0;
+    const discountCents = orderDiscountCents + pwdSeniorDiscountCents;
     const totalCents = subtotalCents - discountCents;
 
     useEffect(() => {
-        if (!qualifiesFor20PercentDiscount) setHas20PercentDiscount(false);
-    }, [qualifiesFor20PercentDiscount]);
+        if (!qualifiesFor20PercentOrderDiscount) setHas20PercentOrderDiscount(false);
+        if (!cart.length) setHasPwdSeniorDiscount(false);
+    }, [cart.length, qualifiesFor20PercentOrderDiscount]);
 
     function handleSubmit(event) {
         event.preventDefault();
@@ -28,6 +34,8 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
             completedAtIso: completedAt.toISOString(),
             items: cart.map((item) => ({ ...item })),
             subtotalCents,
+            orderDiscountCents,
+            pwdSeniorDiscountCents,
             discountCents,
             totalCents,
             paymentMethod,
@@ -44,7 +52,8 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
     function startNewOrder() {
         setConfirmation(null);
         setPaymentMethod("cash");
-        setHas20PercentDiscount(false);
+        setHas20PercentOrderDiscount(false);
+        setHasPwdSeniorDiscount(false);
         onBack();
     }
 
@@ -77,7 +86,8 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                             <div className="my-5 border-t border-dashed border-gray-400" />
                             <div className="space-y-2 text-sm">
                                 <div className="flex justify-between"><span>Subtotal</span><span>{money.format(confirmation.subtotalCents / 100)}</span></div>
-                                {confirmation.discountCents > 0 && <div className="flex justify-between"><span>20% Discount</span><span>−{money.format(confirmation.discountCents / 100)}</span></div>}
+                                {confirmation.orderDiscountCents > 0 && <div className="flex justify-between"><span>20% Order Discount</span><span>−{money.format(confirmation.orderDiscountCents / 100)}</span></div>}
+                                {confirmation.pwdSeniorDiscountCents > 0 && <div className="flex justify-between"><span>10% PWD/Senior Discount</span><span>−{money.format(confirmation.pwdSeniorDiscountCents / 100)}</span></div>}
                                 <div className="flex justify-between text-lg font-bold"><span>Total</span><span>{money.format(confirmation.totalCents / 100)}</span></div>
                                 <p className="pt-2">Payment: {{ cash: "Cash", card: "Card", "e-wallet": "E-wallet" }[confirmation.paymentMethod]}</p>
                             </div>
@@ -144,14 +154,20 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                                 <h2 className="border-b border-[#BFC9BF] pb-3 text-lg font-semibold dark:border-[#3F4942]">Payment Details</h2>
                                 <div className="flex flex-col gap-1">
                                     <div className="flex justify-between text-sm text-[#6F7A71] dark:text-[#BFC9BF]"><span>Subtotal</span><span className="font-mono tabular-nums text-[#181D19] dark:text-[#E0E3DE]">{money.format(subtotalCents / 100)}</span></div>
-                                    {discountCents > 0 && <div className="flex justify-between text-sm text-[#1B6B44] dark:text-[#8AD7A7]"><span>20% Discount</span><span className="font-mono tabular-nums">−{money.format(discountCents / 100)}</span></div>}
+                                    {orderDiscountCents > 0 && <div className="flex justify-between text-sm text-[#1B6B44] dark:text-[#8AD7A7]"><span>20% Order Discount</span><span className="font-mono tabular-nums">−{money.format(orderDiscountCents / 100)}</span></div>}
+                                    {pwdSeniorDiscountCents > 0 && <div className="flex justify-between text-sm text-[#1B6B44] dark:text-[#8AD7A7]"><span>10% PWD/Senior Discount</span><span className="font-mono tabular-nums">−{money.format(pwdSeniorDiscountCents / 100)}</span></div>}
                                     <div className="flex justify-between text-sm text-[#6F7A71] dark:text-[#BFC9BF]"><span>Service Charge (0%)</span><span className="font-mono tabular-nums">₱0.00</span></div>
                                     <div className="mt-2 flex justify-between border-t border-[#BFC9BF] pt-3 text-xl font-bold dark:border-[#3F4942]"><span>Total Due</span><span className="font-mono tabular-nums text-[#005230] dark:text-[#8AD7A7]">{money.format(totalCents / 100)}</span></div>
                                 </div>
 
-                                <button type="button" onClick={() => setHas20PercentDiscount((current) => !current)} disabled={!qualifiesFor20PercentDiscount} title={!qualifiesFor20PercentDiscount ? "Minimum order is ₱300" : "Apply 20% discount"} className={`flex min-h-11 w-full items-center justify-between rounded-lg border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${has20PercentDiscount ? "border-[#1B6B44] bg-[#C8E7D0] text-[#1B3626] dark:border-[#8AD7A7] dark:bg-[#314D3B] dark:text-[#CBEAD2]" : "border-[#BFC9BF] bg-[#F1F5EF] text-[#181D19] dark:border-[#3F4942] dark:bg-[#1C211D] dark:text-[#E0E3DE]"}`}>
-                                    <span>{qualifiesFor20PercentDiscount ? "Apply 20% Discount" : "20% Discount (Min. ₱300)"}</span>
-                                    <span className="font-mono text-xs">{has20PercentDiscount ? "ON" : "OFF"}</span>
+                                <button type="button" onClick={() => setHas20PercentOrderDiscount((current) => !current)} disabled={!qualifiesFor20PercentOrderDiscount} title={!qualifiesFor20PercentOrderDiscount ? "Minimum order is ₱300" : "Apply 20% order discount"} className={`flex min-h-11 w-full items-center justify-between rounded-lg border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${has20PercentOrderDiscount ? "border-[#1B6B44] bg-[#C8E7D0] text-[#1B3626] dark:border-[#8AD7A7] dark:bg-[#314D3B] dark:text-[#CBEAD2]" : "border-[#BFC9BF] bg-[#F1F5EF] text-[#181D19] dark:border-[#3F4942] dark:bg-[#1C211D] dark:text-[#E0E3DE]"}`}>
+                                    <span>{qualifiesFor20PercentOrderDiscount ? "Apply 20% Order Discount" : "20% Order Discount (Min. ₱300)"}</span>
+                                    <span className="font-mono text-xs">{has20PercentOrderDiscount ? "ON" : "OFF"}</span>
+                                </button>
+
+                                <button type="button" onClick={() => setHasPwdSeniorDiscount((current) => !current)} disabled={!cart.length} title="Apply 10% PWD/Senior discount" className={`flex min-h-11 w-full items-center justify-between rounded-lg border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${hasPwdSeniorDiscount ? "border-[#1B6B44] bg-[#C8E7D0] text-[#1B3626] dark:border-[#8AD7A7] dark:bg-[#314D3B] dark:text-[#CBEAD2]" : "border-[#BFC9BF] bg-[#F1F5EF] text-[#181D19] dark:border-[#3F4942] dark:bg-[#1C211D] dark:text-[#E0E3DE]"}`}>
+                                    <span>Apply 10% PWD/Senior Discount</span>
+                                    <span className="font-mono text-xs">{hasPwdSeniorDiscount ? "ON" : "OFF"}</span>
                                 </button>
 
                                 <div>
