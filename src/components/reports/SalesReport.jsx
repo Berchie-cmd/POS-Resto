@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { money } from "../../utils/money";
+import DailySalesChart from "./DailySalesChart";
 
 function getDateKey(date) {
   const year = date.getFullYear();
@@ -156,16 +157,22 @@ export default function SalesReport({
   ]);
   const dailyTotals = reportOrders.reduce((totals, order) => {
     const day = getDateKey(getOrderDate(order));
-    totals[day] = (totals[day] || 0) + getOrderTotal(order);
+    totals[day] = totals[day] || { totalCents: 0, paidOrders: 0 };
+    totals[day].totalCents += getOrderTotal(order);
+    totals[day].paidOrders += 1;
     return totals;
   }, {});
-  const dailySales = Object.entries(dailyTotals)
-    .sort(([first], [second]) => first.localeCompare(second))
-    .slice(-14);
-  const largestDailyTotal = Math.max(
-    1,
-    ...dailySales.map(([, total]) => total),
-  );
+  const allDailySales = [];
+  if (hasValidRange) {
+    for (let day = startKey; day <= endKey; day = getOffsetDateKey(day, 1)) {
+      const dailyTotal = dailyTotals[day] || { totalCents: 0, paidOrders: 0 };
+      allDailySales.push({ dateKey: day, ...dailyTotal });
+    }
+  }
+  const dailySales = allDailySales.slice(-31);
+  const reportBranchName = reportBranchId === "all"
+    ? "All branches"
+    : branches.find((branch) => branch.id === reportBranchId)?.name || "Branch";
 
   return (
     <main className="min-h-screen p-4 sm:p-6">
@@ -241,6 +248,18 @@ export default function SalesReport({
         </p>
       ) : (
         <>
+          <DailySalesChart
+            dailySales={dailySales}
+            startKey={startKey}
+            endKey={endKey}
+            branchName={reportBranchName}
+            todayKey={todayKey}
+            totalSalesCents={totalSalesCents}
+            formatDay={formatDay}
+            hasMoreThan31Days={allDailySales.length > 31}
+            hasOrders={reportOrders.length > 0}
+          />
+
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <SummaryCard label="Total sales" value={money.format(totalSalesCents / 100)} />
             <SummaryCard label="Paid orders" value={reportOrders.length} />
@@ -335,28 +354,6 @@ export default function SalesReport({
                 </div>
               </article>
 
-              <article className="rounded-lg border border-[#BFC9BF] bg-white p-5 dark:border-[#3F4942] lg:col-span-2 dark:bg-[#181D19]">
-                <h2 className="text-lg font-bold">Daily sales</h2>
-                <p className="mt-1 text-xs text-[#6F7A71] dark:text-[#BFC9BF]">
-                  Up to the 14 most recent days with completed orders.
-                </p>
-                <ul className="mt-4 space-y-3">
-                  {dailySales.map(([day, total]) => (
-                    <li key={day} className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-3 text-sm">
-                      <span className="text-[#496552] dark:text-[#AFCEB7]">
-                        {formatDay(day)}
-                      </span>
-                      <span className="h-2 overflow-hidden rounded-full bg-[#E6E9E3] dark:bg-[#272B27]">
-                        <span
-                          className="block h-full rounded-full bg-[#1B6B44] dark:bg-[#8AD7A7]"
-                          style={{ width: `${(total / largestDailyTotal) * 100}%` }}
-                        />
-                      </span>
-                      <span className="font-semibold">{money.format(total / 100)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </article>
             </section>
           )}
         </>
