@@ -128,6 +128,7 @@ export function mapOrderHistoryRows(rows, branchDbIds, branchList) {
     const payment = getRelationRows(row.payments)[0];
     const completedAt = new Date(row.order_date);
     return {
+      id: row.order_id,
       orderNumber: row.order_number,
       completedAt: completedAt.toLocaleString(),
       completedAtIso: completedAt.toISOString(),

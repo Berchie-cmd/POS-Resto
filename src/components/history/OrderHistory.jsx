@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { money } from "../../utils/money";
+import { formatOrderNumber } from "../../utils/orderNumber";
 
 export default function OrderHistory({
     orders,
@@ -58,10 +59,10 @@ export default function OrderHistory({
                 ) : (
                     <div className="grid gap-5 lg:grid-cols-2">
                         {visibleOrders.map((order) => (
-                            <article key={order.orderNumber} className="rounded-2xl border border-green-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+                            <article key={order.id} className="rounded-2xl border border-green-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
                                 <div className="flex justify-between gap-4">
                                     <div>
-                                        <p className="font-bold">{order.orderNumber}</p>
+                                        <p className="font-bold">{formatOrderNumber(order.orderNumber)}</p>
                                         <p className="text-sm text-gray-500">{order.completedAt}</p>
                                         <p className="text-sm font-semibold text-green-800 dark:text-green-300">
                                             {branches.find((branch) => branch.id === order.branchId)?.name || order.branchName || "Branch"}

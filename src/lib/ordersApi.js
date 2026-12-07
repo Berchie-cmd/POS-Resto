@@ -25,7 +25,7 @@ export async function completeOrder(order) {
   const updateResult = await getSupabaseClient()
     .from("orders")
     .update({ order_type_id: orderTypeId(order.orderType) })
-    .eq("order_number", savedOrder.order_number)
+    .eq("order_id", savedOrder.order_id)
     .select("order_id");
   requireData(updateResult, "Payment completed, but the order type could not be saved.");
   return mapCompletedOrderResult(savedOrder, order);

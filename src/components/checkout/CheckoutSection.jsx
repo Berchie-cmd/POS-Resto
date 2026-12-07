@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Banknote, CreditCard, Smartphone, Trash2 } from "lucide-react";
 import { money } from "../../utils/money";
+import { formatOrderNumber } from "../../utils/orderNumber";
 
 export default function CheckoutSection({ cart, operatorRole, branchId, branchName, orderType, canIncreaseQuantity, onQuantityChange, onRemove, onClear, onComplete, onSavePending, onBack }) {
     const [paymentMethod, setPaymentMethod] = useState("cash");
@@ -31,7 +32,7 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
 
         const completedAt = new Date();
         const completedOrder = {
-            orderNumber: `POS-${completedAt.getTime()}`,
+            orderNumber: "",
             completedAt: completedAt.toLocaleString(),
             completedAtIso: completedAt.toISOString(),
             items: cart.map((item) => ({ ...item })),
@@ -89,13 +90,14 @@ export default function CheckoutSection({ cart, operatorRole, branchId, branchNa
                             <div className="text-center">
                                 <h3 className="text-2xl font-bold">RD&apos;s Fudhaws</h3>
                                 <p className="mt-1 text-sm">Order receipt</p>
-                                <p className="mt-4 text-left text-sm">
-                                    Order: {confirmation.orderNumber}<br />
-                                    Date: {confirmation.completedAt}<br />
+                                <div className="mt-4 text-left text-sm">
+                                    <p>Order No.:</p>
+                                    <p className="text-3xl font-bold">{formatOrderNumber(confirmation.orderNumber)}</p>
+                                    <p>Date: {confirmation.completedAt}</p>
                                     Served by: {confirmation.operatorRole ? confirmation.operatorRole.charAt(0).toUpperCase() + confirmation.operatorRole.slice(1) : "Staff"}<br />
                                     Branch: {confirmation.branchName}
                                     <br />Service: {confirmation.orderType}
-                                </p>
+                                </div>
                             </div>
                             <div className="my-5 border-t border-dashed border-gray-400" />
                             <ul className="space-y-3">
